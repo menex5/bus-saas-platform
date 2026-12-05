@@ -1,0 +1,230 @@
+.bus-map-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 18px 0;
+}
+
+/* Legenda */
+.bus-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-box {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.legend-box.free-window {
+  background: #1e293b;
+  border: 2px solid #38bdf8;
+}
+
+.legend-box.free-aisle {
+  background: #1e293b;
+  border: 2px solid #64748b;
+}
+
+.legend-box.selected {
+  background: #22c55e;
+  border: 2px solid #16a34a;
+}
+
+.legend-box.occupied {
+  background: #334155;
+  border: 2px solid #475569;
+  opacity: 0.45;
+}
+
+/* Desenho da Carroceria */
+.bus-chassis {
+  width: 100%;
+  max-width: 340px;
+  background: #0f172a;
+  border: 2px solid #334155;
+  border-radius: 34px 34px 18px 18px;
+  padding: 14px 14px 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+
+.bus-windshield {
+  text-align: center;
+  font-size: 0.7rem;
+  letter-spacing: 1.5px;
+  color: #64748b;
+  border-bottom: 2px dashed #1e293b;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+/* Cabine Motorista + Porta */
+.bus-cabin {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.driver-area {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #1e293b;
+  color: #94a3b8;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  border: 1px solid #334155;
+}
+
+.door-area {
+  font-size: 0.75rem;
+  color: #64748b;
+  border: 1px dashed #334155;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+/* Cabeçalho Janela / Corredor */
+.bus-columns-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr 38px 1fr 1fr;
+  text-align: center;
+  font-size: 0.68rem;
+  color: #64748b;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.aisle-label {
+  color: #475569;
+}
+
+/* Fileiras e Corredor Central */
+.bus-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bus-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.seat-pair {
+  display: flex;
+  gap: 6px;
+}
+
+.bus-aisle-walkway {
+  width: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  color: #475569;
+  user-select: none;
+}
+
+/* Botão Individual da Poltrona */
+.bus-seat {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px 8px 5px 5px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  padding: 0;
+}
+
+/* Destaque sutil azulado nas poltronas de janela */
+.bus-seat.window {
+  border: 2px solid #38bdf8;
+}
+
+/* Borda neutra nas poltronas de corredor */
+.bus-seat.aisle {
+  border: 2px solid #64748b;
+}
+
+/* Encosto visual da poltrona */
+.seat-headrest {
+  width: 26px;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.35;
+  border-radius: 2px;
+  margin-top: 3px;
+}
+
+.bus-seat:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #22c55e;
+}
+
+.bus-seat.selected {
+  background: #22c55e;
+  border-color: #16a34a;
+  color: #052e16;
+}
+
+.bus-seat.occupied {
+  background: #1e293b;
+  border-color: #334155;
+  color: #475569;
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.seat-empty-slot {
+  width: 44px;
+  height: 44px;
+}
+
+/* Fundo / Sanitário */
+.bus-rear {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #1e293b;
+  text-align: center;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+/* Destaque da escolha */
+.selected-seat-banner {
+  margin-top: 14px;
+  background: #052e16;
+  border: 1px solid #22c55e;
+  color: #86efac;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}

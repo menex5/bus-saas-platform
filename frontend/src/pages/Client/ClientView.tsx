@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { API_URL } from '../../services/api';
 import type { Trip } from '../../types';
 import { CitySelector } from '../../components/CitySelector/CitySelector';
+import { BusSeatMap } from '../../components/BusSeatMap/BusSeatMap';
 import './ClientView.css';
 
 interface ClientViewProps {
@@ -214,6 +215,9 @@ export function ClientView({
           <h3>
             Mapa de Assentos — {selectedTrip.route.origin} → {selectedTrip.route.destination}
           </h3>
+          <p className="muted">
+            {selectedTrip.route.company.name} • {selectedTrip.bus.model} ({selectedTrip.bus.seatType})
+          </p>
 
           {new Date(selectedTrip.departureTime) <= new Date() ? (
             <div>
@@ -233,30 +237,20 @@ export function ClientView({
             </div>
           ) : (
             <>
-              <div className="seats-grid">
-                {Array.from({ length: selectedTrip.bus.totalSeats }, (_, i) => i + 1).map((seat) => {
-                  const occupied = selectedTrip.tickets.some((t) => t.seatNumber === seat);
-                  const isSelected = selectedSeat === seat;
-                  return (
-                    <button
-                      key={seat}
-                      disabled={occupied}
-                      className={`seat ${occupied ? 'occupied' : ''} ${isSelected ? 'selected' : ''}`}
-                      onClick={() => setSelectedSeat(seat)}
-                    >
-                      {seat}
-                    </button>
-                  );
-                })}
-              </div>
+              <BusSeatMap
+                totalSeats={selectedTrip.bus.totalSeats}
+                occupiedSeats={selectedTrip.tickets.map((t) => t.seatNumber)}
+                selectedSeat={selectedSeat}
+                onSelectSeat={setSelectedSeat}
+              />
 
               {msg && <p className="error">{msg}</p>}
 
               {selectedSeat && (
                 <button className="btn-primary" onClick={buyTicket}>
                   {token
-                    ? `Confirmar Compra — Assento ${selectedSeat} (R$ ${selectedTrip.price.toFixed(2)})`
-                    : `Entrar ou Cadastrar-se para Comprar — Assento ${selectedSeat} (R$ ${selectedTrip.price.toFixed(2)})`}
+                    ? `Confirmar Compra — Poltrona ${String(selectedSeat).padStart(2, '0')} (R$ ${selectedTrip.price.toFixed(2)})`
+                    : `Entrar ou Cadastrar-se para Comprar — Poltrona ${String(selectedSeat).padStart(2, '0')} (R$ ${selectedTrip.price.toFixed(2)})`}
                 </button>
               )}
             </>
@@ -268,7 +262,7 @@ export function ClientView({
         <div className="card ticket-confirm">
           <h3>Passagem Emitida com Sucesso!</h3>
           <p>
-            <strong>Assento:</strong> {ticket.seatNumber}
+            <strong>Assento:</strong> {String(ticket.seatNumber).padStart(2, '0')}
           </p>
           <p>
             <strong>Código QR de Embarque:</strong> <code>{ticket.qrCode}</code>
