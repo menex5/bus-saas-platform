@@ -49,8 +49,14 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: Role;
-  company?: CompanyInfo;
+  role: 'CLIENT' | 'COMPANY_OWNER' | 'CHECKIN_AGENT' | 'MASTER';
+  company?: {
+    id: string;
+    name: string;
+    cnpj: string;
+    status: string;
+    commissionRate: number;
+  } | null;
 }
 
 export interface Trip {

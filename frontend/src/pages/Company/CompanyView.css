@@ -90,3 +90,25 @@
   color: #94a3b8;
   font-style: italic;
 }
+
+.blocked-banner {
+  background: #450a0a;
+  border: 1px solid #ef4444;
+  color: #fecaca;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+}
+
+.operators-split {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 20px;
+}
+
+@media (max-width: 768px) {
+  .operators-split {
+    grid-template-columns: 1fr;
+  }
+}

@@ -16,7 +16,8 @@ type CompanyAction =
   | 'list-routes'
   | 'create-bus'
   | 'create-route'
-  | 'create-trip';
+  | 'create-trip'
+  | 'manage-operators';
 
 export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps) {
   const [data, setData] = useState<any | null>(null);
@@ -42,6 +43,12 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
   const [departureTime, setDepartureTime] = useState('');
   const [arrivalTime, setArrivalTime] = useState('');
   const [price, setPrice] = useState('');
+
+  // Estados: Operadores de Check-in
+  const [operators, setOperators] = useState<any[]>([]);
+  const [opName, setOpName] = useState('');
+  const [opEmail, setOpEmail] = useState('');
+  const [opPassword, setOpPassword] = useState('');
 
   const loadDashboard = async () => {
     if (!user.company?.id) {
@@ -74,6 +81,20 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
       }
       if (json.company.buses?.length && !busId) {
         setBusId(json.company.buses[0].id);
+      }
+
+      // Carrega a equipe de check-in da empresa
+      const opRes = await fetch(`${API_URL}/company/${user.company.id}/operators`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (opRes.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+
+      if (opRes.ok) {
+        setOperators(await opRes.json());
       }
     } catch {
       setDashboardError('Não foi possível conectar ao servidor backend (porta 3333).');
@@ -197,6 +218,42 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
     loadDashboard();
   };
 
+  const handleCreateOperator = async (e: FormEvent) => {
+    e.preventDefault();
+    setFeedback('');
+    setFormError('');
+
+    const res = await fetch(`${API_URL}/company/${user.company!.id}/operators`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        name: opName,
+        email: opEmail,
+        password: opPassword,
+      }),
+    });
+
+    if (res.status === 401) {
+      onSessionExpired?.();
+      return;
+    }
+
+    const result = await res.json();
+    if (!res.ok) {
+      setFormError(result.error);
+      return;
+    }
+
+    setOpName('');
+    setOpEmail('');
+    setOpPassword('');
+    setFeedback(`Operador "${result.name}" criado! Ele já pode fazer login com ${result.email}.`);
+    loadDashboard();
+  };
+
   // ==================== EXCLUSÕES (DELETE) ====================
 
   const handleDeleteTrip = async (tripId: string, routeName: string) => {
@@ -208,6 +265,12 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+
+    if (res.status === 401) {
+      onSessionExpired?.();
+      return;
+    }
+
     const result = await res.json();
     if (!res.ok) {
       setFormError(result.error);
@@ -227,6 +290,12 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+
+    if (res.status === 401) {
+      onSessionExpired?.();
+      return;
+    }
+
     const result = await res.json();
     if (!res.ok) {
       setFormError(result.error);
@@ -246,6 +315,37 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+
+    if (res.status === 401) {
+      onSessionExpired?.();
+      return;
+    }
+
+    const result = await res.json();
+    if (!res.ok) {
+      setFormError(result.error);
+      return;
+    }
+
+    setFeedback(result.message);
+    loadDashboard();
+  };
+
+  const handleDeleteOperator = async (operatorId: string, operatorName: string) => {
+    if (!window.confirm(`Remover o acesso de check-in de ${operatorName}?`)) return;
+    setFeedback('');
+    setFormError('');
+
+    const res = await fetch(`${API_URL}/company/${user.company!.id}/operators/${operatorId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (res.status === 401) {
+      onSessionExpired?.();
+      return;
+    }
+
     const result = await res.json();
     if (!res.ok) {
       setFormError(result.error);
@@ -280,6 +380,14 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
         CNPJ: {data.company.cnpj} • Status: <strong>{data.company.status}</strong> • Comissão SaaS:{' '}
         {(data.company.commissionRate * 100).toFixed(0)}%
       </p>
+
+      {data.company.status === 'BLOCKED' && (
+        <div className="blocked-banner">
+          <strong>Atenção:</strong> Esta viação está suspensa (<strong>BLOCKED</strong>) pela
+          administração. Suas viagens foram ocultadas da vitrine e novos agendamentos estão
+          bloqueados.
+        </div>
+      )}
 
       {/* Indicadores Financeiros */}
       <div className="metrics-grid">
@@ -323,6 +431,13 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
           onClick={() => switchAction('list-routes')}
         >
           Gerenciar Rotas ({data.company.routes.length})
+        </button>
+        <button
+          type="button"
+          className={`action-btn ${activeAction === 'manage-operators' ? 'active' : ''}`}
+          onClick={() => switchAction('manage-operators')}
+        >
+          Equipe Check-in ({operators.length})
         </button>
         <button
           type="button"
@@ -652,6 +767,83 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* ==================== AÇÃO 7: EQUIPE DE CHECK-IN ==================== */}
+      {activeAction === 'manage-operators' && (
+        <div className="operators-split">
+          <div className="card">
+            <h3>Novo Operador de Check-in</h3>
+            <p className="muted">
+              Crie um usuário exclusivo para validar passagens no embarque.
+            </p>
+            <form onSubmit={handleCreateOperator}>
+              <label>Nome do Funcionário</label>
+              <input
+                placeholder="Ex: Marcos Fiscal"
+                value={opName}
+                onChange={(e) => setOpName(e.target.value)}
+                required
+              />
+
+              <label>E-mail de Acesso</label>
+              <input
+                type="email"
+                placeholder="embarque@suaviacao.com"
+                value={opEmail}
+                onChange={(e) => setOpEmail(e.target.value)}
+                required
+              />
+
+              <label>Senha de Acesso (mín. 8 caracteres)</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={opPassword}
+                onChange={(e) => setOpPassword(e.target.value)}
+                required
+              />
+
+              <button type="submit" className="btn-primary">
+                Criar Acesso de Check-in
+              </button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h3>Operadores Ativos ({operators.length})</h3>
+            {operators.length === 0 ? (
+              <p className="muted">Nenhum operador de check-in cadastrado ainda.</p>
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>E-mail</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {operators.map((op) => (
+                    <tr key={op.id}>
+                      <td>{op.name}</td>
+                      <td>{op.email}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-delete"
+                          onClick={() => handleDeleteOperator(op.id, op.name)}
+                        >
+                          Remover
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
     </div>

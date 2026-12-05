@@ -12,6 +12,7 @@ import { CompanyView } from './pages/Company/CompanyView';
 import { MasterView } from './pages/Master/MasterView';
 import { ClientMenu, type ClientPage } from './components/ClientMenu/ClientMenu';
 import './App.css';
+import { CheckInView } from './pages/CheckIn/CheckInView';
 
 const STORAGE_USER_KEY = '@BusSaaS:user';
 const STORAGE_TOKEN_KEY = '@BusSaaS:token';
@@ -175,6 +176,13 @@ export default function App() {
         {/* ==================== TELAS GERENCIAIS ==================== */}
         {user?.role === 'COMPANY_OWNER' && token && (
           <CompanyView
+            user={user}
+            token={token}
+            onSessionExpired={handleLogout}
+          />
+        )}
+        {user?.role === 'CHECKIN_AGENT' && token && (
+          <CheckInView
             user={user}
             token={token}
             onSessionExpired={handleLogout}
