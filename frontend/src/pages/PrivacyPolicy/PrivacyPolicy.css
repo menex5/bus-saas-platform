@@ -1,0 +1,29 @@
+.legal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  gap: 12px;
+}
+
+.legal-card h3 {
+  color: #60a5fa;
+  margin-top: 22px;
+  margin-bottom: 8px;
+  font-size: 1.05rem;
+}
+
+.legal-card h3:first-child {
+  margin-top: 0;
+}
+
+.legal-card p,
+.legal-card li {
+  color: #cbd5e1;
+  line-height: 1.7;
+  font-size: 0.93rem;
+}
+
+.legal-card ul {
+  padding-left: 20px;
+}

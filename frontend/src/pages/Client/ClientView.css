@@ -1,0 +1,202 @@
+.client-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.client-tab-btn {
+  padding: 10px 18px;
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.client-tab-btn:hover {
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.client-tab-btn.active {
+  background: #3b82f6;
+  color: #ffffff;
+  border-color: #3b82f6;
+}
+
+.search-box {
+  border-color: #3b82f6;
+}
+
+.search-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.date-field label {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+
+.date-field input {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.9rem;
+  color-scheme: dark;
+}
+
+.btn-search {
+  width: 100%;
+  padding: 11px 16px;
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.btn-search:hover {
+  background: #2563eb;
+}
+
+.search-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.btn-clear-filter {
+  padding: 6px 12px;
+  background: #334155;
+  color: #f8fafc;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.btn-clear-filter:hover {
+  background: #475569;
+}
+
+.trips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.price {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.seats-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.seat {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #fff;
+  cursor: pointer;
+}
+
+.seat.occupied {
+  background: #7f1d1d;
+  border-color: #991b1b;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.seat.selected {
+  background: #22c55e;
+  border-color: #16a34a;
+  color: #052e16;
+  font-weight: bold;
+}
+
+.ticket-confirm {
+  border-color: #22c55e;
+  background: #052e16;
+}
+
+/* Estilos dos Cartões de Embarque em "Minhas Passagens" */
+.my-tickets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.boarding-pass {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-left: 5px solid #22c55e;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.boarding-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #475569;
+}
+
+.seat-badge {
+  background: #22c55e;
+  color: #052e16;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.boarding-details {
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: #cbd5e1;
+}
+
+.boarding-code {
+  margin-top: 14px;
+  padding: 10px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.boarding-code code {
+  display: block;
+  margin-top: 4px;
+  color: #4ade80;
+  font-size: 0.92rem;
+  font-weight: 600;
+}

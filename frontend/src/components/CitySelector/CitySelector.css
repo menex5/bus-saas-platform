@@ -1,0 +1,33 @@
+.city-selector-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.city-selector-label {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+
+.city-selector-inputs {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.city-selector-inputs select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.9rem;
+}
+
+.city-selector-inputs select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

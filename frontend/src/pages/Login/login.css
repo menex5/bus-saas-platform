@@ -1,0 +1,38 @@
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+}
+
+.btn-register {
+  background: #10b981;
+  margin-top: 10px;
+}
+
+.btn-register:hover {
+  background: #059669;
+}
+
+.btn-back {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  background: transparent;
+  color: #94a3b8;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.btn-back:hover {
+  color: #f8fafc;
+  border-color: #475569;
+}

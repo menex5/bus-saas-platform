@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CLIENT
+  COMPANY_OWNER
+  MASTER
+}
+
+enum CompanyStatus {
+  PENDING
+  ACTIVE
+  BLOCKED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CLIENT)
+
+  // Novos campos cadastrais do passageiro
+  cpf          String?  @unique
+  phone        String?
+  zipCode      String?
+  street       String?
+  number       String?
+  neighborhood String?
+  city         String?
+  state        String?
+
+  companyId    String?
+  company      Company? @relation(fields: [companyId], references: [id])
+  tickets      Ticket[]
+  createdAt    DateTime @default(now())
+}
+
+model Company {
+  id             String        @id @default(uuid())
+  name           String
+  cnpj           String        @unique
+  status         CompanyStatus @default(PENDING)
+  commissionRate Float         @default(0.10)
+  users          User[]
+  buses          Bus[]
+  routes         Route[]
+  createdAt      DateTime      @default(now())
+}
+
+model Bus {
+  id         String   @id @default(uuid())
+  plate      String   @unique
+  model      String
+  seatType   String
+  totalSeats Int
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id])
+  trips      Trip[]
+}
+
+model Route {
+  id          String   @id @default(uuid())
+  origin      String
+  destination String
+  distanceKm  Int
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+  trips       Trip[]
+}
+
+model Trip {
+  id            String   @id @default(uuid())
+  departureTime DateTime
+  arrivalTime   DateTime
+  price         Float
+  routeId       String
+  route         Route    @relation(fields: [routeId], references: [id])
+  busId         String
+  bus           Bus      @relation(fields: [busId], references: [id])
+  tickets       Ticket[]
+}
+
+model Ticket {
+  id         String   @id @default(uuid())
+  seatNumber Int
+  qrCode     String   @unique
+  tripId     String
+  trip       Trip     @relation(fields: [tripId], references: [id])
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@unique([tripId, seatNumber])
+}
