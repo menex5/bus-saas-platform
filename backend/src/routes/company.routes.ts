@@ -1,13 +1,13 @@
 import { Router, type Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { prisma } from '../lib/prisma';
+import { prisma } from '../lib/prisma.js';
 import {
   authenticate,
   authorizeRole,
   verifyCompanyOwnership,
   type AuthRequest,
-} from '../middlewares/auth';
-import { isValidEmail } from '../utils/validators';
+} from '../middlewares/auth.js';
+import { isValidEmail } from '../utils/validators.js';
 
 const router = Router();
 
@@ -75,6 +75,10 @@ router.post(
   verifyCompanyOwnership,
   async (req: AuthRequest, res: Response) => {
     const { companyId } = req.params;
+    if (!companyId) {
+      return res.status(400).json({ error: 'Empresa não informada.' });
+    }
+
     const { plate, model, seatType, totalSeats } = req.body;
 
     if (!plate || !model || !seatType || !totalSeats) {
@@ -106,6 +110,9 @@ router.post(
   verifyCompanyOwnership,
   async (req: AuthRequest, res: Response) => {
     const { companyId } = req.params;
+    if (!companyId) {
+      return res.status(400).json({ error: 'Empresa não informada.' });
+    }
     const { origin, destination, distanceKm } = req.body;
 
     if (!origin || !destination || !distanceKm) {

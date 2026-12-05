@@ -40,7 +40,7 @@ export function isValidCNPJ(cnpj: string): boolean {
   const weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
   let sum1 = 0;
   for (let i = 0; i < 12; i++) {
-    sum1 += Number(clean.charAt(i)) * weights1[i];
+    sum1 += Number(clean.charAt(i)) * (weights1[i] ?? 0);
   }
   const rem1 = sum1 % 11;
   const digit1 = rem1 < 2 ? 0 : 11 - rem1;
@@ -49,7 +49,7 @@ export function isValidCNPJ(cnpj: string): boolean {
   const weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
   let sum2 = 0;
   for (let i = 0; i < 13; i++) {
-    sum2 += Number(clean.charAt(i)) * weights2[i];
+    sum2 += Number(clean.charAt(i)) * (weights2[i] ?? 0);
   }
   const rem2 = sum2 % 11;
   const digit2 = rem2 < 2 ? 0 : 11 - rem2;

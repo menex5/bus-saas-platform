@@ -1,8 +1,8 @@
 import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { prisma } from '../lib/prisma';
-import { isValidCPF, isValidEmail } from '../utils/validators';
+import { prisma } from '../lib/prisma.js';
+import { isValidCPF, isValidEmail } from '../utils/validators.js';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'chave_secreta_portfolio_onibus_2026';

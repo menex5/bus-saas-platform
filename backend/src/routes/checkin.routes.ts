@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express';
-import { prisma } from '../lib/prisma';
-import { authenticate, authorizeRole, type AuthRequest } from '../middlewares/auth';
+import { prisma } from '../lib/prisma.js';
+import { authenticate, authorizeRole, type AuthRequest } from '../middlewares/auth.js';
 
 const router = Router();
 

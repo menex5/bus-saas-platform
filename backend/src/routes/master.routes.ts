@@ -1,8 +1,8 @@
 import { Router, type Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { prisma } from '../lib/prisma';
-import { authenticate, authorizeRole, type AuthRequest } from '../middlewares/auth';
-import { isValidCNPJ, isValidEmail } from '../utils/validators';
+import { prisma } from '../lib/prisma.js';
+import { authenticate, authorizeRole, type AuthRequest } from '../middlewares/auth.js';
+import { isValidCNPJ, isValidEmail } from '../utils/validators.js';
 
 const router = Router();
 

@@ -6,13 +6,14 @@ const JWT_SECRET = process.env.JWT_SECRET || 'chave_secreta_portfolio_onibus_202
 // Descreve os dados que guardamos dentro do Token no momento do login
 export interface TokenPayload {
   userId: string;
-  role: 'CLIENT' | 'COMPANY_OWNER' | 'MASTER';
+  role: 'CLIENT' | 'COMPANY_OWNER' | 'CHECKIN_AGENT' | 'MASTER';
   companyId: string | null;
 }
 
 // Estende o tipo padrão Request do Express para podermos anexar "req.user"
 export interface AuthRequest extends Request {
   user?: TokenPayload;
+  params: Record<string, string>;
 }
 
 // 1. MIDDLEWARE DE AUTENTICAÇÃO: verifica se o token existe e é verdadeiro
@@ -26,6 +27,9 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
 
   // Separa a palavra "Bearer" do código do token em si
   const token = authHeader.split(' ')[1];
+  if (!token) {
+    return res.status(401).json({ error: 'Token de autenticação não fornecido.' });
+  }
 
   try {
     // Valida a assinatura matemática do token usando nossa chave secreta
@@ -40,7 +44,9 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
 }
 
 // 2. MIDDLEWARE DE AUTORIZAÇÃO POR PAPEL (RBAC): verifica o perfil do usuário
-export function authorizeRole(...allowedRoles: Array<'CLIENT' | 'COMPANY_OWNER' | 'MASTER'>) {
+export function authorizeRole(
+  ...allowedRoles: Array<'CLIENT' | 'COMPANY_OWNER' | 'CHECKIN_AGENT' | 'MASTER'>
+) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
     if (!req.user) {
       return res.status(401).json({ error: 'Usuário não autenticado.' });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { User } from './types';
-import { Login } from './pages/Login/Login';
+import { Login } from './pages/Login/login';
 import { Register } from './pages/Register/Register';
 import { ClientView } from './pages/Client/ClientView';
 import { ClientProfile } from './pages/ClientProfile/ClientProfile';

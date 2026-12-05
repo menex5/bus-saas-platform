@@ -2,11 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 
-import authRoutes from './routes/auth.routes';
-import clientRoutes from './routes/client.routes';
-import companyRoutes from './routes/company.routes';
-import checkinRoutes from './routes/checkin.routes';
-import masterRoutes from './routes/master.routes';
+import authRoutes from './routes/auth.routes.js';
+import clientRoutes from './routes/client.routes.js';
+import companyRoutes from './routes/company.routes.js';
+import checkinRoutes from './routes/checkin.routes.js';
+import masterRoutes from './routes/master.routes.js';
 
 dotenv.config();
 
