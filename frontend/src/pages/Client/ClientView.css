@@ -283,3 +283,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+.nominal-seat-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preferential-pill {
+  background: #1e3a8a;
+  color: #93c5fd;
+  border: 1px solid #3b82f6;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.preferential-consent-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: rgba(30, 58, 138, 0.25);
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  font-size: 0.83rem;
+  color: #dbeafe;
+  cursor: pointer;
+}
+
+.preferential-consent-box input[type='checkbox'] {
+  width: auto;
+  margin-top: 3px;
+  margin-bottom: 0;
+}

@@ -46,6 +46,7 @@ export function ClientView({
   const [issuedTickets, setIssuedTickets] = useState<PurchasedTicket[]>([]);
   const [msg, setMsg] = useState('');
   const [buying, setBuying] = useState(false);
+  const [acceptPreferentialTerms, setAcceptPreferentialTerms] = useState(false);
 
   const [myProfile, setMyProfile] = useState<{ name: string; cpf: string } | null>(null);
 
@@ -58,6 +59,17 @@ export function ClientView({
     destination: '',
     date: '',
   });
+
+  // Define as poltronas preferenciais da 1ª fileira conforme a categoria do ônibus
+  const isSelectedTripLeito = Boolean(
+    selectedTrip &&
+      selectedTrip.bus.seatType.toLowerCase().includes('leito') &&
+      !selectedTrip.bus.seatType.toLowerCase().includes('semi')
+  );
+  const preferentialSeatNumbers = isSelectedTripLeito ? [1, 2, 3] : [1, 2, 3, 4];
+  const hasPreferentialSeatSelected = selectedSeats.some((s) =>
+    preferentialSeatNumbers.includes(s)
+  );
 
   const loadTrips = async () => {
     const res = await fetch(`${API_URL}/trips`);
@@ -96,12 +108,17 @@ export function ClientView({
     setMsg('');
 
     if (selectedSeats.includes(seatNumber)) {
-      setSelectedSeats((prev) => prev.filter((s) => s !== seatNumber));
+      const remainingSeats = selectedSeats.filter((s) => s !== seatNumber);
+      setSelectedSeats(remainingSeats);
       setPassengerForms((prev) => {
         const copy = { ...prev };
         delete copy[seatNumber];
         return copy;
       });
+
+      if (!remainingSeats.some((s) => preferentialSeatNumbers.includes(s))) {
+        setAcceptPreferentialTerms(false);
+      }
       return;
     }
 
@@ -191,6 +208,11 @@ export function ClientView({
       return;
     }
 
+    if (hasPreferentialSeatSelected && !acceptPreferentialTerms) {
+      setMsg('Confirme a ciência das regras de uso do assento preferencial antes de concluir.');
+      return;
+    }
+
     setMsg('');
     setBuying(true);
 
@@ -227,6 +249,7 @@ export function ClientView({
       setIssuedTickets(data.tickets || []);
       setSelectedSeats([]);
       setPassengerForms({});
+      setAcceptPreferentialTerms(false);
       loadTrips();
     } catch {
       setMsg('Erro de conexão ao emitir passagens.');
@@ -307,6 +330,7 @@ export function ClientView({
                   setIssuedTickets([]);
                   setSelectedSeats([]);
                   setPassengerForms({});
+                  setAcceptPreferentialTerms(false);
                   setMsg('');
                 }}
               >
@@ -352,6 +376,7 @@ export function ClientView({
                 onToggleSeat={handleToggleSeat}
                 seatType={selectedTrip.bus.seatType}
                 maxSelection={MAX_SEATS_PER_ORDER}
+                preferentialSeats={preferentialSeatNumbers}
               />
 
               {msg && <p className="error">{msg}</p>}
@@ -365,7 +390,12 @@ export function ClientView({
                       {selectedSeats.map((seat) => (
                         <div key={seat} className="nominal-seat-card">
                           <div className="nominal-seat-header">
-                            <strong>Poltrona #{String(seat).padStart(2, '0')}</strong>
+                            <div className="nominal-seat-title">
+                              <strong>Poltrona #{String(seat).padStart(2, '0')}</strong>
+                              {preferentialSeatNumbers.includes(seat) && (
+                                <span className="preferential-pill">Assento Preferencial</span>
+                              )}
+                            </div>
                             {myProfile && (
                               <button
                                 type="button"
@@ -403,6 +433,21 @@ export function ClientView({
                           </div>
                         </div>
                       ))}
+
+                      {hasPreferentialSeatSelected && (
+                        <label className="preferential-consent-box">
+                          <input
+                            type="checkbox"
+                            checked={acceptPreferentialTerms}
+                            onChange={(e) => setAcceptPreferentialTerms(e.target.checked)}
+                          />
+                          <span>
+                            Declaro estar ciente de que a poltrona preferencial (1ª fileira) é
+                            destinada prioritariamente a idosos, gestantes, lactantes e pessoas com
+                            deficiência ou mobilidade reduzida.
+                          </span>
+                        </label>
+                      )}
 
                       <button type="submit" className="btn-primary" disabled={buying}>
                         {buying

@@ -8,6 +8,7 @@ interface BusSeatMapProps {
   onToggleSeat: (seatNumber: number) => void;
   seatType?: string;
   maxSelection?: number;
+  preferentialSeats?: number[];
 }
 
 interface SeatRow {
@@ -25,11 +26,18 @@ export function BusSeatMap({
   onToggleSeat,
   seatType = 'Convencional',
   maxSelection = 4,
+  preferentialSeats,
 }: BusSeatMapProps) {
   const isLeitoLayout = useMemo(() => {
     const normalized = seatType.toLowerCase();
     return normalized.includes('leito') && !normalized.includes('semi');
   }, [seatType]);
+
+  // Primeira fileira atrás da cabine é preferencial por padrão (01-03 no Leito, 01-04 nos demais)
+  const effectivePreferentialSeats = useMemo(() => {
+    if (preferentialSeats) return preferentialSeats;
+    return isLeitoLayout ? [1, 2, 3] : [1, 2, 3, 4];
+  }, [preferentialSeats, isLeitoLayout]);
 
   const rows = useMemo<SeatRow[]>(() => {
     const result: SeatRow[] = [];
@@ -62,13 +70,16 @@ export function BusSeatMap({
   const formatSeat = (num: number) => String(num).padStart(2, '0');
 
   const getSeatPositionLabel = (num: number) => {
+    const isPref = effectivePreferentialSeats.includes(num);
+    const prefix = isPref ? 'Preferencial • ' : '';
+
     if (isLeitoLayout) {
       const mod = num % 3;
-      if (mod === 1) return 'Janela';
-      if (mod === 2) return 'Corredor';
-      return 'Individual Leito';
+      if (mod === 1) return `${prefix}Janela`;
+      if (mod === 2) return `${prefix}Corredor`;
+      return `${prefix}Individual Leito`;
     }
-    return num % 2 !== 0 ? 'Janela' : 'Corredor';
+    return `${prefix}${num % 2 !== 0 ? 'Janela' : 'Corredor'}`;
   };
 
   const renderSeatButton = (seatNum: number | null, isSingleLeito = false) => {
@@ -78,6 +89,7 @@ export function BusSeatMap({
 
     const isOccupied = occupiedSeats.includes(seatNum);
     const isSelected = selectedSeats.includes(seatNum);
+    const isPreferential = effectivePreferentialSeats.includes(seatNum);
     const isWindow = isLeitoLayout ? seatNum % 3 === 1 : seatNum % 2 !== 0;
 
     const positionClass = isSingleLeito
@@ -94,15 +106,20 @@ export function BusSeatMap({
         title={`Poltrona ${formatSeat(seatNum)} — ${getSeatPositionLabel(seatNum)}${
           isOccupied ? ' (Ocupada)' : ''
         }`}
-        className={`bus-seat ${positionClass} ${isOccupied ? 'occupied' : ''} ${
-          isSelected ? 'selected' : ''
-        }`}
+        className={`bus-seat ${positionClass} ${isPreferential ? 'preferential' : ''} ${
+          isOccupied ? 'occupied' : ''
+        } ${isSelected ? 'selected' : ''}`}
       >
+        {isPreferential && <span className="preferential-badge">P</span>}
         <span className="seat-number">{formatSeat(seatNum)}</span>
         <span className="seat-headrest" />
       </button>
     );
   };
+
+  const selectedPreferentialCount = selectedSeats.filter((s) =>
+    effectivePreferentialSeats.includes(s)
+  ).length;
 
   return (
     <div className="bus-map-wrapper">
@@ -122,6 +139,10 @@ export function BusSeatMap({
         <div className="legend-item">
           <span className="legend-box free-aisle" />
           <span>Livre (Corredor)</span>
+        </div>
+        <div className="legend-item">
+          <span className="legend-box preferential">P</span>
+          <span>Preferencial (1ª Fileira)</span>
         </div>
         {isLeitoLayout && (
           <div className="legend-item">
@@ -222,6 +243,14 @@ export function BusSeatMap({
               .map((s) => `#${formatSeat(s)} (${getSeatPositionLabel(s)})`)
               .join(' • ')}
           </strong>
+        </div>
+      )}
+
+      {selectedPreferentialCount > 0 && (
+        <div className="preferential-notice">
+          <strong>Assento Preferencial Selecionado:</strong> As poltronas da 1ª fileira são
+          destinadas prioritariamente a idosos (60+), gestantes, lactantes e pessoas com
+          deficiência ou mobilidade reduzida.
         </div>
       )}
     </div>

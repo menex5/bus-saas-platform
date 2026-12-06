@@ -273,3 +273,66 @@
 .bus-seat.single-leito .seat-headrest {
   width: 42px;
 }
+
+/* ==================== ASSENTOS PREFERENCIAIS ==================== */
+.bus-seat {
+  position: relative;
+}
+
+.bus-seat.preferential:not(.occupied):not(.selected) {
+  background: #172554;
+  border-color: #60a5fa;
+  color: #dbeafe;
+}
+
+.bus-seat.preferential:not(.occupied):not(.selected):hover {
+  background: #1e3a8a;
+  border-color: #93c5fd;
+}
+
+.preferential-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #0f172a;
+  line-height: 1;
+}
+
+.bus-seat.occupied .preferential-badge {
+  background: #475569;
+  color: #cbd5e1;
+}
+
+.legend-box.preferential {
+  background: #172554;
+  border: 1.5px solid #60a5fa;
+  color: #dbeafe;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preferential-notice {
+  margin-top: 10px;
+  max-width: 460px;
+  background: rgba(30, 58, 138, 0.35);
+  border: 1px solid #3b82f6;
+  color: #bfdbfe;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+}
