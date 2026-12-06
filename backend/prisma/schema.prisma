@@ -21,14 +21,14 @@ enum CompanyStatus {
 }
 
 model User {
-  id           String   @id @default(uuid())
+  id           String @id @default(uuid())
   name         String
-  email        String   @unique
+  email        String @unique
   passwordHash String
-  role         Role     @default(CLIENT)
+  role         Role   @default(CLIENT)
 
   // Novos campos cadastrais do passageiro
-  cpf          String?  @unique
+  cpf          String? @unique
   phone        String?
   zipCode      String?
   street       String?
@@ -37,10 +37,10 @@ model User {
   city         String?
   state        String?
 
-  companyId    String?
-  company      Company? @relation(fields: [companyId], references: [id])
-  tickets      Ticket[]
-  createdAt    DateTime @default(now())
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+  tickets   Ticket[]
+  createdAt DateTime @default(now())
 }
 
 model Company {
@@ -56,23 +56,23 @@ model Company {
 }
 
 model Bus {
-  id         String   @id @default(uuid())
-  plate      String   @unique
+  id         String  @id @default(uuid())
+  plate      String  @unique
   model      String
   seatType   String
   totalSeats Int
   companyId  String
-  company    Company  @relation(fields: [companyId], references: [id])
+  company    Company @relation(fields: [companyId], references: [id])
   trips      Trip[]
 }
 
 model Route {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   origin      String
   destination String
   distanceKm  Int
   companyId   String
-  company     Company  @relation(fields: [companyId], references: [id])
+  company     Company @relation(fields: [companyId], references: [id])
   trips       Trip[]
 }
 
@@ -89,17 +89,17 @@ model Trip {
 }
 
 model Ticket {
-  id          String    @id @default(uuid())
-  seatNumber  Int
-  qrCode      String    @unique
-  checkedInAt DateTime?
-  createdAt   DateTime  @default(now())
-
-  tripId String
-  trip   Trip   @relation(fields: [tripId], references: [id])
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id])
+  id            String    @id @default(uuid())
+  tripId        String
+  trip          Trip      @relation(fields: [tripId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  seatNumber    Int
+  passengerName String?
+  passengerCpf  String?
+  qrCode        String    @unique
+  checkedInAt   DateTime?
+  createdAt     DateTime  @default(now())
 
   @@unique([tripId, seatNumber])
 }

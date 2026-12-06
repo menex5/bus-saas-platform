@@ -36,6 +36,15 @@ router.post(
     const userId = req.user!.userId;
 
     try {
+      const passenger = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true, cpf: true },
+      });
+
+      if (!passenger) {
+        return res.status(404).json({ error: 'Passageiro não encontrado.' });
+      }
+
       const trip = await prisma.trip.findUnique({
         where: { id: tripId },
         include: {
@@ -64,6 +73,8 @@ router.post(
           tripId,
           userId,
           seatNumber: Number(seatNumber),
+          passengerName: passenger.name,
+          passengerCpf: passenger.cpf,
           qrCode: `BUS-${tripId.slice(0, 6).toUpperCase()}-S${seatNumber}-${Date.now()}`,
         },
         include: {

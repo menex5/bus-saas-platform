@@ -207,8 +207,16 @@ export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps)
             {validationResult.ticket && (
               <div className="validated-ticket-info">
                 <span>
-                  <strong>Passageiro:</strong> {validationResult.ticket.user.name}
+                  <strong>Passageiro:</strong>{' '}
+                  {validationResult.ticket.passengerName || validationResult.ticket.user.name}
                 </span>
+                {(validationResult.ticket.passengerCpf ||
+                  validationResult.ticket.user.cpf) && (
+                  <span>
+                    <strong>CPF:</strong>{' '}
+                    {validationResult.ticket.passengerCpf || validationResult.ticket.user.cpf}
+                  </span>
+                )}
                 <span>
                   <strong>Poltrona:</strong>{' '}
                   {String(validationResult.ticket.seatNumber).padStart(2, '0')}
@@ -247,7 +255,7 @@ export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps)
               {recentCheckIns.map((item) => (
                 <tr key={item.id}>
                   <td>{new Date(item.checkedInAt).toLocaleString('pt-BR')}</td>
-                  <td>{item.user.name}</td>
+                  <td>{item.passengerName || item.user.name}</td>
                   <td>
                     <strong>#{String(item.seatNumber).padStart(2, '0')}</strong>
                   </td>

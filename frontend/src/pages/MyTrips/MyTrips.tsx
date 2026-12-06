@@ -152,6 +152,16 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
                 </div>
 
                 <div className="boarding-details">
+                  {item.passengerName && (
+                    <p>
+                      <strong>Passageiro:</strong> {item.passengerName}
+                    </p>
+                  )}
+                  {item.passengerCpf && (
+                    <p>
+                      <strong>CPF:</strong> {item.passengerCpf}
+                    </p>
+                  )}
                   <p>
                     <strong>Status:</strong>{' '}
                     {isBoarded
