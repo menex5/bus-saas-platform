@@ -7,10 +7,12 @@ import clientRoutes from './routes/client.routes.js';
 import companyRoutes from './routes/company.routes.js';
 import checkinRoutes from './routes/checkin.routes.js';
 import masterRoutes from './routes/master.routes.js';
+import { errorHandler } from './middlewares/errorHandler.js';
 
 dotenv.config();
 
 const app = express();
+app.use(errorHandler);
 
 app.use(cors());
 app.use(express.json());
