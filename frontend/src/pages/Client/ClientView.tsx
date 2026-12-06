@@ -242,6 +242,7 @@ export function ClientView({
                 occupiedSeats={selectedTrip.tickets.map((t) => t.seatNumber)}
                 selectedSeat={selectedSeat}
                 onSelectSeat={setSelectedSeat}
+                seatType={selectedTrip.bus.seatType}
               />
 
               {msg && <p className="error">{msg}</p>}

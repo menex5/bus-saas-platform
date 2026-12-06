@@ -228,3 +228,48 @@
   border-radius: 8px;
   font-size: 0.9rem;
 }
+
+/* Selo de identificação do layout (2+2 ou Leito 2+1) */
+.layout-mode-badge {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  margin-bottom: 12px;
+}
+
+.layout-mode-badge.leito {
+  background: #2e1065;
+  border-color: #a855f7;
+  color: #e9d5ff;
+}
+
+/* Legenda para poltrona individual Leito */
+.legend-box.free-single {
+  width: 22px;
+  background: #1e293b;
+  border: 2px solid #f59e0b;
+}
+
+/* Cabeçalho 4 colunas para o modo Leito 2+1 */
+.bus-columns-header.leito-header {
+  grid-template-columns: 44px 44px 1fr 64px;
+  gap: 6px;
+}
+
+/* Poltrona individual mais larga do lado direito (Leito Cama) */
+.seat-single-wrapper {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.bus-seat.single-leito {
+  width: 64px;
+  border: 2px solid #f59e0b;
+}
+
+.bus-seat.single-leito .seat-headrest {
+  width: 42px;
+}

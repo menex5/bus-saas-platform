@@ -6,6 +6,7 @@ interface BusSeatMapProps {
   occupiedSeats: number[];
   selectedSeat: number | null;
   onSelectSeat: (seatNumber: number) => void;
+  seatType?: string;
 }
 
 interface SeatRow {
@@ -13,6 +14,7 @@ interface SeatRow {
   leftAisle: number | null;
   rightAisle: number | null;
   rightWindow: number | null;
+  rightSingle: number | null;
 }
 
 export function BusSeatMap({
@@ -20,47 +22,82 @@ export function BusSeatMap({
   occupiedSeats,
   selectedSeat,
   onSelectSeat,
+  seatType = 'Convencional',
 }: BusSeatMapProps) {
-  // Organiza os assentos em fileiras de 4 seguindo o padrão rodoviário brasileiro:
-  // Ímpares = Janela | Pares = Corredor
+  // Identifica categorias Leito / Leito Cama (excluindo Semi-Leito, que segue padrão 2+2)
+  const isLeitoLayout = useMemo(() => {
+    const normalized = seatType.toLowerCase();
+    return normalized.includes('leito') && !normalized.includes('semi');
+  }, [seatType]);
+
   const rows = useMemo<SeatRow[]>(() => {
     const result: SeatRow[] = [];
+
+    if (isLeitoLayout) {
+      // Configuração Leito 2+1: 3 poltronas por fileira
+      for (let base = 0; base < totalSeats; base += 3) {
+        result.push({
+          leftWindow: base + 1 <= totalSeats ? base + 1 : null,
+          leftAisle: base + 2 <= totalSeats ? base + 2 : null,
+          rightAisle: null,
+          rightWindow: null,
+          rightSingle: base + 3 <= totalSeats ? base + 3 : null,
+        });
+      }
+      return result;
+    }
+
+    // Configuração Padrão 2+2: Ímpares na Janela | Pares no Corredor
     for (let base = 0; base < totalSeats; base += 4) {
       result.push({
         leftWindow: base + 1 <= totalSeats ? base + 1 : null,
         leftAisle: base + 2 <= totalSeats ? base + 2 : null,
         rightAisle: base + 4 <= totalSeats ? base + 4 : null,
         rightWindow: base + 3 <= totalSeats ? base + 3 : null,
+        rightSingle: null,
       });
     }
     return result;
-  }, [totalSeats]);
+  }, [totalSeats, isLeitoLayout]);
 
   const formatSeat = (num: number) => String(num).padStart(2, '0');
 
-  const getSeatPositionLabel = (num: number) =>
-    num % 2 !== 0 ? 'Janela' : 'Corredor';
+  const getSeatPositionLabel = (num: number) => {
+    if (isLeitoLayout) {
+      const mod = num % 3;
+      if (mod === 1) return 'Janela (Dupla)';
+      if (mod === 2) return 'Corredor (Dupla)';
+      return 'Poltrona Individual (Leito)';
+    }
+    return num % 2 !== 0 ? 'Janela' : 'Corredor';
+  };
 
-  const renderSeatButton = (seatNum: number | null) => {
+  const renderSeatButton = (seatNum: number | null, isSingleLeito = false) => {
     if (seatNum === null) {
       return <div className="seat-empty-slot" />;
     }
 
     const isOccupied = occupiedSeats.includes(seatNum);
     const isSelected = selectedSeat === seatNum;
-    const isWindow = seatNum % 2 !== 0;
+    const isWindow = isLeitoLayout ? seatNum % 3 === 1 : seatNum % 2 !== 0;
+
+    const positionClass = isSingleLeito
+      ? 'single-leito'
+      : isWindow
+        ? 'window'
+        : 'aisle';
 
     return (
       <button
         type="button"
         disabled={isOccupied}
         onClick={() => onSelectSeat(seatNum)}
-        title={`Poltrona ${formatSeat(seatNum)} — ${isWindow ? 'Janela' : 'Corredor'}${
+        title={`Poltrona ${formatSeat(seatNum)} — ${getSeatPositionLabel(seatNum)}${
           isOccupied ? ' (Ocupada)' : ''
         }`}
-        className={`bus-seat ${isWindow ? 'window' : 'aisle'} ${
-          isOccupied ? 'occupied' : ''
-        } ${isSelected ? 'selected' : ''}`}
+        className={`bus-seat ${positionClass} ${isOccupied ? 'occupied' : ''} ${
+          isSelected ? 'selected' : ''
+        }`}
       >
         <span className="seat-number">{formatSeat(seatNum)}</span>
         <span className="seat-headrest" />
@@ -70,6 +107,11 @@ export function BusSeatMap({
 
   return (
     <div className="bus-map-wrapper">
+      {/* Selo da configuração da carroceria */}
+      <div className={`layout-mode-badge ${isLeitoLayout ? 'leito' : ''}`}>
+        Configuração: <strong>{isLeitoLayout ? 'Leito 2 + 1 (Poltrona Individual)' : `${seatType} 2 + 2`}</strong>
+      </div>
+
       {/* Legenda de cores e posições */}
       <div className="bus-legend">
         <div className="legend-item">
@@ -80,6 +122,12 @@ export function BusSeatMap({
           <span className="legend-box free-aisle" />
           <span>Livre (Corredor)</span>
         </div>
+        {isLeitoLayout && (
+          <div className="legend-item">
+            <span className="legend-box free-single" />
+            <span>Individual (Leito)</span>
+          </div>
+        )}
         <div className="legend-item">
           <span className="legend-box selected" />
           <span>Selecionada</span>
@@ -92,7 +140,6 @@ export function BusSeatMap({
 
       {/* Carroceria do Ônibus */}
       <div className="bus-chassis">
-        {/* Para-brisa */}
         <div className="bus-windshield">FRENTE DO ÔNIBUS</div>
 
         {/* Cabine: Motorista à esquerda e Porta à direita */}
@@ -120,14 +167,23 @@ export function BusSeatMap({
           </div>
         </div>
 
-        {/* Cabeçalho das colunas */}
-        <div className="bus-columns-header">
-          <span>Janela</span>
-          <span>Corredor</span>
-          <span className="aisle-label">Corredor</span>
-          <span>Corredor</span>
-          <span>Janela</span>
-        </div>
+        {/* Cabeçalho das colunas dinâmico */}
+        {isLeitoLayout ? (
+          <div className="bus-columns-header leito-header">
+            <span>Janela</span>
+            <span>Corredor</span>
+            <span className="aisle-label">Corredor</span>
+            <span>Individual</span>
+          </div>
+        ) : (
+          <div className="bus-columns-header">
+            <span>Janela</span>
+            <span>Corredor</span>
+            <span className="aisle-label">Corredor</span>
+            <span>Corredor</span>
+            <span>Janela</span>
+          </div>
+        )}
 
         {/* Fileiras de Poltronas */}
         <div className="bus-rows">
@@ -142,10 +198,16 @@ export function BusSeatMap({
                 <span>{index + 1}</span>
               </div>
 
-              <div className="seat-pair">
-                {renderSeatButton(row.rightAisle)}
-                {renderSeatButton(row.rightWindow)}
-              </div>
+              {isLeitoLayout ? (
+                <div className="seat-single-wrapper">
+                  {renderSeatButton(row.rightSingle, true)}
+                </div>
+              ) : (
+                <div className="seat-pair">
+                  {renderSeatButton(row.rightAisle)}
+                  {renderSeatButton(row.rightWindow)}
+                </div>
+              )}
             </div>
           ))}
         </div>
