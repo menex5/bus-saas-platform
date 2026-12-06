@@ -1,11 +1,11 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
 import { API_URL } from '../../services/api';
 import type { User } from '../../types';
-import { formatCPF } from '../../utils/validators';
 import './CheckInView.css';
 
 interface CheckInViewProps {
-  user: User;
+  user?: User;
   token: string;
   onSessionExpired?: () => void;
 }
@@ -13,38 +13,47 @@ interface CheckInViewProps {
 export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps) {
   const [qrCode, setQrCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [validatedTicket, setValidatedTicket] = useState<any | null>(null);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [recentCheckIns, setRecentCheckIns] = useState<any[]>([]);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [cameraError, setCameraError] = useState('');
 
-  const loadRecent = async () => {
+  const [validationResult, setValidationResult] = useState<{
+    status: 'success' | 'error';
+    message: string;
+    ticket?: any;
+  } | null>(null);
+
+  const [recentCheckIns, setRecentCheckIns] = useState<any[]>([]);
+  const scanLockRef = useRef(false);
+
+  const loadRecentCheckIns = async () => {
     try {
       const res = await fetch(`${API_URL}/checkin/recent`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+
       if (res.status === 401) {
         onSessionExpired?.();
         return;
       }
+
       if (res.ok) {
         setRecentCheckIns(await res.json());
       }
     } catch {
-      // ignora falha silenciosa de rede na listagem
+      // Falha silenciosa na atualização secundária do histórico
     }
   };
 
   useEffect(() => {
-    loadRecent();
+    loadRecentCheckIns();
   }, [token]);
 
-  const handleValidate = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!qrCode.trim()) return;
+  const validateTicketCode = async (codeToValidate: string) => {
+    const cleanCode = codeToValidate.trim().toUpperCase();
+    if (!cleanCode) return;
 
     setLoading(true);
-    setValidatedTicket(null);
-    setErrorMsg('');
+    setValidationResult(null);
 
     try {
       const res = await fetch(`${API_URL}/checkin/validate`, {
@@ -53,7 +62,7 @@ export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps)
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ qrCode }),
+        body: JSON.stringify({ qrCode: cleanCode }),
       });
 
       if (res.status === 401) {
@@ -62,120 +71,190 @@ export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps)
       }
 
       const data = await res.json();
+
       if (!res.ok) {
-        setErrorMsg(data.error || 'Falha ao validar bilhete.');
+        setValidationResult({
+          status: 'error',
+          message: data.error || 'Falha ao validar bilhete.',
+        });
         return;
       }
 
-      setValidatedTicket(data.ticket);
+      setValidationResult({
+        status: 'success',
+        message: data.message,
+        ticket: data.ticket,
+      });
       setQrCode('');
-      loadRecent();
+      loadRecentCheckIns();
     } catch {
-      setErrorMsg('Erro de conexão com o servidor.');
+      setValidationResult({
+        status: 'error',
+        message: 'Erro de conexão com o servidor de embarque.',
+      });
     } finally {
       setLoading(false);
     }
   };
 
+  // Controla o ciclo de vida da câmera quando o leitor é aberto ou fechado
+  useEffect(() => {
+    if (!scannerOpen) return;
+
+    scanLockRef.current = false;
+    setCameraError('');
+    const html5QrCode = new Html5Qrcode('qr-reader-viewport');
+
+    html5QrCode
+      .start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 230, height: 230 } },
+        (decodedText) => {
+          if (scanLockRef.current) return;
+          scanLockRef.current = true;
+
+          setQrCode(decodedText);
+          setScannerOpen(false);
+          validateTicketCode(decodedText);
+        },
+        () => {
+          // Ignora frames em que nenhum QR Code ainda entrou no enquadramento
+        }
+      )
+      .catch(() => {
+        setCameraError(
+          'Não foi possível acessar a câmera. Verifique a permissão do navegador ou digite o código manualmente.'
+        );
+        setScannerOpen(false);
+      });
+
+    return () => {
+      if (html5QrCode.isScanning) {
+        html5QrCode
+          .stop()
+          .then(() => html5QrCode.clear())
+          .catch(() => {});
+      }
+    };
+  }, [scannerOpen]);
+
+  const handleManualSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    validateTicketCode(qrCode);
+  };
+
   return (
     <div className="checkin-container">
-      <h2>Terminal de Embarque — {user.company?.name || 'Viação'}</h2>
-      <p className="subtitle">
-        Operador: <strong>{user.name}</strong> • Valide o código do bilhete antes de liberar o acesso ao ônibus
-      </p>
+      <div className="checkin-header">
+        <h2>Terminal de Embarque (Check-in)</h2>
+        <p className="muted">
+          {user?.company?.name ? `Viação: ${user.company.name} • ` : ''}
+          Leia o QR Code com a câmera ou digite o código impresso no bilhete do passageiro
+        </p>
+      </div>
 
+      {/* Painel de Leitura por Câmera + Entrada Manual */}
       <div className="card checkin-scanner-card">
-        <form onSubmit={handleValidate}>
-          <label>Código de Embarque (QR Code)</label>
-          <div className="checkin-input-row">
+        <div className="scanner-toggle-row">
+          <button
+            type="button"
+            className={`btn-camera-toggle ${scannerOpen ? 'active' : ''}`}
+            onClick={() => {
+              setValidationResult(null);
+              setScannerOpen((prev) => !prev);
+            }}
+          >
+            {scannerOpen ? 'Fechar Câmera' : 'Ler QR Code pela Câmera'}
+          </button>
+        </div>
+
+        {cameraError && <p className="error">{cameraError}</p>}
+
+        {scannerOpen && (
+          <div className="camera-box">
+            <div id="qr-reader-viewport" />
+            <p className="camera-hint">
+              Aponte o QR Code da passagem para o quadrado central
+            </p>
+          </div>
+        )}
+
+        <form onSubmit={handleManualSubmit} className="checkin-form">
+          <label>Código de Embarque (Leitura ou Digitação Manual)</label>
+          <div className="checkin-input-group">
             <input
-              className="checkin-code-input"
-              placeholder="Ex: BUS-A1B2C3-S12-1735000000"
+              placeholder="Ex: BUS-A1B2C3-S04-173345..."
               value={qrCode}
               onChange={(e) => setQrCode(e.target.value)}
-              autoFocus
-              required
+              disabled={loading}
             />
-            <button type="submit" className="btn-validate-checkin" disabled={loading}>
+            <button type="submit" className="btn-primary" disabled={loading || !qrCode.trim()}>
               {loading ? 'Validando...' : 'Validar Embarque'}
             </button>
           </div>
         </form>
-      </div>
 
-      {/* Cartão de Embarque Autorizado */}
-      {validatedTicket && (
-        <div className="checkin-result-valid">
-          <h3>Embarque Autorizado — Poltrona {validatedTicket.seatNumber}</h3>
-          <div className="checkin-passenger-grid">
-            <div>
-              <strong>Passageiro:</strong> {validatedTicket.user.name}
-            </div>
-            <div>
-              <strong>CPF:</strong>{' '}
-              {validatedTicket.user.cpf ? formatCPF(validatedTicket.user.cpf) : 'Não informado'}
-            </div>
-            <div>
-              <strong>Trajeto:</strong> {validatedTicket.trip.route.origin} →{' '}
-              {validatedTicket.trip.route.destination}
-            </div>
-            <div>
-              <strong>Ônibus / Placa:</strong> {validatedTicket.trip.bus.plate}
-            </div>
-            <div>
-              <strong>Saída:</strong>{' '}
-              {new Date(validatedTicket.trip.departureTime).toLocaleString('pt-BR')}
-            </div>
-            <div>
-              <strong>Horário do Check-in:</strong>{' '}
-              {new Date(validatedTicket.checkedInAt).toLocaleTimeString('pt-BR')}
-            </div>
+        {/* Cartão de Resposta Visual (Verde = Liberado / Vermelho = Negado) */}
+        {validationResult && (
+          <div className={`validation-banner ${validationResult.status}`}>
+            <strong>
+              {validationResult.status === 'success'
+                ? '✓ EMBARQUE AUTORIZADO'
+                : '✕ EMBARQUE NEGADO'}
+            </strong>
+            <p>{validationResult.message}</p>
+
+            {validationResult.ticket && (
+              <div className="validated-ticket-info">
+                <span>
+                  <strong>Passageiro:</strong> {validationResult.ticket.user.name}
+                </span>
+                <span>
+                  <strong>Poltrona:</strong>{' '}
+                  {String(validationResult.ticket.seatNumber).padStart(2, '0')}
+                </span>
+                <span>
+                  <strong>Trajeto:</strong> {validationResult.ticket.trip.route.origin} →{' '}
+                  {validationResult.ticket.trip.route.destination}
+                </span>
+                <span>
+                  <strong>Ônibus:</strong> {validationResult.ticket.trip.bus.plate} (
+                  {validationResult.ticket.trip.bus.model})
+                </span>
+              </div>
+            )}
           </div>
-        </div>
-      )}
-
-      {/* Cartão de Embarque Negado */}
-      {errorMsg && (
-        <div className="checkin-result-error">
-          <h3>Embarque Negado</h3>
-          <p>{errorMsg}</p>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Histórico Recente de Embarques */}
       <div className="card">
-        <h3>Últimos Embarques Confirmados ({recentCheckIns.length})</h3>
+        <h3>Últimos Embarques Validados ({recentCheckIns.length})</h3>
         {recentCheckIns.length === 0 ? (
-          <p className="muted">Nenhum embarque validado recentemente.</p>
+          <p className="muted">Nenhum embarque registrado nesta viação ainda.</p>
         ) : (
           <table className="table">
             <thead>
               <tr>
+                <th>Horário</th>
                 <th>Passageiro</th>
                 <th>Poltrona</th>
                 <th>Trajeto</th>
-                <th>Código</th>
-                <th>Check-in</th>
+                <th>Ônibus</th>
               </tr>
             </thead>
             <tbody>
               {recentCheckIns.map((item) => (
                 <tr key={item.id}>
+                  <td>{new Date(item.checkedInAt).toLocaleString('pt-BR')}</td>
                   <td>{item.user.name}</td>
                   <td>
-                    <strong>#{item.seatNumber}</strong>
+                    <strong>#{String(item.seatNumber).padStart(2, '0')}</strong>
                   </td>
                   <td>
                     {item.trip.route.origin} → {item.trip.route.destination}
                   </td>
-                  <td>
-                    <code>{item.qrCode}</code>
-                  </td>
-                  <td>
-                    <span className="badge-boarded">
-                      {new Date(item.checkedInAt).toLocaleTimeString('pt-BR')}
-                    </span>
-                  </td>
+                  <td>{item.trip.bus.plate}</td>
                 </tr>
               ))}
             </tbody>
