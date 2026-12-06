@@ -11,6 +11,108 @@ import { isValidEmail } from '../utils/validators.js';
 
 const router = Router();
 
+// GET /api/company/trips/:tripId/manifest — Manifesto completo de passageiros da viagem
+router.get(
+  '/trips/:tripId/manifest',
+  authenticate,
+  authorizeRole('COMPANY_OWNER'),
+  async (req: AuthRequest, res: Response) => {
+    const { tripId } = req.params;
+    const companyId = req.user?.companyId;
+
+    if (!companyId) {
+      return res.status(403).json({ error: 'Usuário não vinculado a nenhuma viação.' });
+    }
+
+    try {
+      const trip = await prisma.trip.findUnique({
+        where: { id: tripId },
+        include: {
+          route: {
+            include: {
+              company: {
+                select: { id: true, name: true, cnpj: true },
+              },
+            },
+          },
+          bus: true,
+          tickets: {
+            orderBy: { seatNumber: 'asc' },
+            include: {
+              user: {
+                select: {
+                  name: true,
+                  email: true,
+                  cpf: true,
+                  phone: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!trip) {
+        return res.status(404).json({ error: 'Viagem não encontrada.' });
+      }
+
+      // Isolamento Multi-Tenant: bloqueia acesso a viagens de outra viação
+      if (trip.route.companyId !== companyId) {
+        return res.status(403).json({
+          error: 'Você não tem permissão para acessar o manifesto de outra viação.',
+        });
+      }
+
+      const passengers = trip.tickets.map((ticket) => ({
+        ticketId: ticket.id,
+        seatNumber: ticket.seatNumber,
+        passengerName: ticket.passengerName || ticket.user.name,
+        passengerCpf: ticket.passengerCpf || ticket.user.cpf || '',
+        buyerName: ticket.user.name,
+        buyerEmail: ticket.user.email,
+        buyerPhone: ticket.user.phone || '',
+        qrCode: ticket.qrCode,
+        checkedInAt: ticket.checkedInAt,
+        purchasedAt: ticket.createdAt,
+      }));
+
+      const totalSeats = trip.bus.totalSeats;
+      const soldCount = passengers.length;
+      const checkedInCount = passengers.filter((p) => Boolean(p.checkedInAt)).length;
+      const pendingCount = soldCount - checkedInCount;
+      const occupancyRate =
+        totalSeats > 0 ? Number(((soldCount / totalSeats) * 100).toFixed(1)) : 0;
+
+      return res.json({
+        trip: {
+          id: trip.id,
+          origin: trip.route.origin,
+          destination: trip.route.destination,
+          departureTime: trip.departureTime,
+          arrivalTime: trip.arrivalTime,
+          price: trip.price,
+          companyName: trip.route.company.name,
+          companyCnpj: trip.route.company.cnpj,
+          busModel: trip.bus.model,
+          busPlate: trip.bus.plate,
+          seatType: trip.bus.seatType,
+          totalSeats,
+        },
+        summary: {
+          totalSeats,
+          soldCount,
+          checkedInCount,
+          pendingCount,
+          occupancyRate,
+        },
+        passengers,
+      });
+    } catch {
+      return res.status(500).json({ error: 'Erro ao carregar o manifesto de passageiros.' });
+    }
+  }
+);
+
 // GET /api/company/:companyId/dashboard
 router.get(
   '/:companyId/dashboard',
