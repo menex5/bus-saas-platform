@@ -5,6 +5,7 @@ import { TripManifestModal } from '../../components/TripManifestModal/TripManife
 import { CompanyTripsSection } from './components/CompanyTripsSection';
 import { CompanyFleetAndRoutesSection } from './components/CompanyFleetAndRoutesSection';
 import { CompanyOperatorsSection } from './components/CompanyOperatorsSection';
+import { CompanyAnalyticsCharts } from './components/CompanyAnalyticsCharts';
 import './CompanyView.css';
 
 interface CompanyViewProps {
@@ -135,6 +136,13 @@ export function CompanyView({ user, token, onSessionExpired }: CompanyViewProps)
           <strong>{data.metrics.totalTicketsSold}</strong>
         </div>
       </div>
+
+      {/* Gráficos Gerenciais de Receita e Ocupação */}
+      <CompanyAnalyticsCharts
+        routes={data.company.routes}
+        trips={allTrips}
+        commissionRate={data.company.commissionRate}
+      />
 
       {/* Menu de Navegação das Abas */}
       <div className="action-menu">
