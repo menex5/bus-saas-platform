@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { API_URL } from '../../services/api';
 import type { PurchasedTicket } from '../../types';
 import './MyTrips.css';
@@ -13,6 +14,7 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
   const [myTickets, setMyTickets] = useState<PurchasedTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [printingId, setPrintingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -39,6 +41,23 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
 
     loadMyTickets();
   }, [token]);
+
+  // Dispara a janela de impressão assim que o bilhete alvo é marcado no DOM
+  useEffect(() => {
+    if (!printingId) return;
+
+    const handleAfterPrint = () => setPrintingId(null);
+    window.addEventListener('afterprint', handleAfterPrint);
+
+    const timer = setTimeout(() => {
+      window.print();
+    }, 50);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [printingId]);
 
   const cancelTicket = async (ticket: PurchasedTicket) => {
     const formattedSeat = String(ticket.seatNumber).padStart(2, '0');
@@ -81,12 +100,12 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
   };
 
   return (
-    <div>
-      <div className="mytrips-header">
+    <div className={printingId ? 'mytrips-printing-mode' : ''}>
+      <div className="mytrips-header no-print">
         <div>
           <h2>Minhas Viagens ({myTickets.length})</h2>
           <p className="subtitle">
-            Consulte seus bilhetes confirmados e o histórico de embarques realizados
+            Apresente o QR Code no embarque ou imprima seu comprovante individual
           </p>
         </div>
         <button type="button" className="btn-back-vitrine" onClick={onBack}>
@@ -94,13 +113,13 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
         </button>
       </div>
 
-      {feedback && <p className="success-msg">{feedback}</p>}
-      {errorMsg && <p className="error">{errorMsg}</p>}
+      {feedback && <p className="success-msg no-print">{feedback}</p>}
+      {errorMsg && <p className="error no-print">{errorMsg}</p>}
 
       {loading ? (
-        <p>Carregando suas passagens...</p>
+        <p className="no-print">Carregando suas passagens...</p>
       ) : myTickets.length === 0 ? (
-        <div className="card">
+        <div className="card no-print">
           <p>Você ainda não possui passagens compradas.</p>
           <button type="button" className="btn-primary" onClick={onBack}>
             Explorar Viagens Disponíveis
@@ -114,9 +133,15 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
             const hoursUntilDeparture =
               (new Date(item.trip.departureTime).getTime() - Date.now()) / (1000 * 60 * 60);
             const canCancel = !isBoarded && !isPastTrip && hoursUntilDeparture >= 3;
+            const isPrintingThis = printingId === item.id;
 
             return (
-              <div key={item.id} className={`boarding-pass ${isPastTrip ? 'past' : ''}`}>
+              <div
+                key={item.id}
+                className={`boarding-pass ${isPastTrip ? 'past' : ''} ${
+                  isPrintingThis ? 'printing-target' : ''
+                }`}
+              >
                 <div className="boarding-header">
                   <strong>
                     {item.trip.route.origin} → {item.trip.route.destination}
@@ -136,7 +161,8 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
                         : 'Embarque Confirmado'}
                   </p>
                   <p>
-                    <strong>Viação:</strong> {item.trip.route.company.name}
+                    <strong>Viação:</strong> {item.trip.route.company.name} (CNPJ:{' '}
+                    {item.trip.route.company.cnpj})
                   </p>
                   <p>
                     <strong>Ônibus:</strong> {item.trip.bus.model} ({item.trip.bus.seatType}) • Placa{' '}
@@ -155,12 +181,31 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
                   </p>
                 </div>
 
+                {/* Área do QR Code Escaneável */}
                 <div className="boarding-code">
-                  <span>Código de Embarque</span>
+                  <div className="qr-white-frame">
+                    <QRCodeSVG
+                      value={item.qrCode}
+                      size={116}
+                      bgColor="#ffffff"
+                      fgColor="#0f172a"
+                      level="M"
+                    />
+                  </div>
+                  <span className="qr-caption">Código de Embarque</span>
                   <code>{item.qrCode}</code>
                 </div>
 
-                <div className="ticket-cancel-footer">
+                {/* Rodapé de Ações (oculto automaticamente na impressão) */}
+                <div className="ticket-cancel-footer no-print">
+                  <button
+                    type="button"
+                    className="btn-print-ticket"
+                    onClick={() => setPrintingId(item.id)}
+                  >
+                    Imprimir Bilhete
+                  </button>
+
                   {canCancel ? (
                     <button
                       type="button"
@@ -173,10 +218,10 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
                   ) : (
                     <span className="cancel-locked-info">
                       {isBoarded
-                        ? 'Passagem já utilizada no embarque'
+                        ? 'Passagem já utilizada'
                         : isPastTrip
                           ? 'Viagem encerrada'
-                          : 'Cancelamento indisponível (menos de 3h para a saída)'}
+                          : 'Prazo de cancelamento (<3h) encerrado'}
                     </span>
                   )}
                 </div>

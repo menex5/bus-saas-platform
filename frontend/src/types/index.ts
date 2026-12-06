@@ -58,6 +58,7 @@ export interface PurchasedTicket {
       distanceKm: number;
       company: {
         name: string;
+        cnpj: string;
       };
     };
     bus: {

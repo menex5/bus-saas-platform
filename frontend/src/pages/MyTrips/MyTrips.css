@@ -52,44 +52,38 @@
 }
 
 .boarding-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   margin-top: 14px;
-  padding: 10px;
+  padding: 14px;
   background: #0f172a;
-  border: 1px solid #334155;
+  border: 1px dashed #334155;
+  border-radius: 10px;
+}
+
+.qr-white-frame {
+  background: #ffffff;
+  padding: 10px;
   border-radius: 8px;
-  text-align: center;
-  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-caption {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .boarding-code code {
-  display: block;
-  margin-top: 4px;
   color: #4ade80;
   font-size: 0.92rem;
   font-weight: 600;
-}
-
-.btn-cancel-ticket {
-  width: 100%;
-  margin-top: 12px;
-  padding: 10px;
-  border: 1px solid #ef4444;
-  border-radius: 8px;
-  background: transparent;
-  color: #f87171;
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.btn-cancel-ticket:hover:not(:disabled) {
-  background: #ef4444;
-  color: #fff;
-}
-
-.btn-cancel-ticket:disabled {
-  border-color: #475569;
-  color: #64748b;
-  cursor: not-allowed;
+  word-break: break-all;
 }
 
 .ticket-cancel-footer {
@@ -97,8 +91,27 @@
   padding-top: 12px;
   border-top: 1px solid #1e293b;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-print-ticket {
+  background: #1e293b;
+  color: #38bdf8;
+  border: 1px solid #38bdf8;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.btn-print-ticket:hover {
+  background: #0284c7;
+  color: #ffffff;
 }
 
 .btn-cancel-ticket {
@@ -113,13 +126,89 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.btn-cancel-ticket:hover {
+.btn-cancel-ticket:hover:not(:disabled) {
   background: #dc2626;
   color: #ffffff;
+}
+
+.btn-cancel-ticket:disabled {
+  border-color: #475569;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
 .cancel-locked-info {
   font-size: 0.8rem;
   color: #94a3b8;
   font-style: italic;
+}
+
+/* ==================== REGRAS DE IMPRESSÃO (@media print) ==================== */
+@media print {
+  /* Oculta cabeçalho global do site, menus e botões */
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Quando o usuário clica em Imprimir em um cartão específico, oculta os demais */
+  .mytrips-printing-mode .boarding-pass:not(.printing-target) {
+    display: none !important;
+  }
+
+  .my-tickets-grid {
+    display: block !important;
+  }
+
+  /* Transforma o cartão escuro em um bilhete limpo de papel */
+  .boarding-pass.printing-target {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 2px solid #0f172a !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    padding: 24px !important;
+    max-width: 480px !important;
+    margin: 20px auto !important;
+    opacity: 1 !important;
+    page-break-inside: avoid;
+  }
+
+  .boarding-pass.printing-target .boarding-header {
+    border-bottom: 2px dashed #cbd5e1 !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 14px !important;
+    color: #0f172a !important;
+  }
+
+  .boarding-pass.printing-target .seat-badge {
+    background: #0f172a !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .boarding-pass.printing-target .boarding-details p,
+  .boarding-pass.printing-target .boarding-details strong {
+    color: #1e293b !important;
+  }
+
+  .boarding-pass.printing-target .boarding-code {
+    background: #f8fafc !important;
+    border: 1.5px dashed #64748b !important;
+  }
+
+  .boarding-pass.printing-target .boarding-code code {
+    color: #0f172a !important;
+    font-weight: 700 !important;
+  }
 }
