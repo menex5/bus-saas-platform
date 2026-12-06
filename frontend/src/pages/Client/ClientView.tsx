@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { API_URL } from '../../services/api';
 import type { Trip, PurchasedTicket } from '../../types';
 import { CitySelector } from '../../components/CitySelector/CitySelector';
@@ -23,6 +23,9 @@ interface PassengerFormItem {
   cpf: string;
 }
 
+type ShiftFilter = '' | 'madrugada' | 'manha' | 'tarde' | 'noite';
+type SortOption = 'departure-asc' | 'price-asc' | 'price-desc' | 'seats-desc';
+
 const MAX_SEATS_PER_ORDER = 4;
 
 function formatCPFMask(value: string) {
@@ -31,6 +34,14 @@ function formatCPFMask(value: string) {
     .replace(/(\d{3})(\d)/, '$1.$2')
     .replace(/(\d{3})(\d)/, '$1.$2')
     .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+}
+
+function getDepartureShift(isoDate: string): { key: Exclude<ShiftFilter, ''>; label: string } {
+  const hour = new Date(isoDate).getHours();
+  if (hour < 6) return { key: 'madrugada', label: 'Madrugada' };
+  if (hour < 12) return { key: 'manha', label: 'Manhã' };
+  if (hour < 18) return { key: 'tarde', label: 'Tarde' };
+  return { key: 'noite', label: 'Noite' };
 }
 
 export function ClientView({
@@ -50,6 +61,7 @@ export function ClientView({
 
   const [myProfile, setMyProfile] = useState<{ name: string; cpf: string } | null>(null);
 
+  // Filtros principais (submetidos no botão Pesquisar)
   const [originInput, setOriginInput] = useState('');
   const [destinationInput, setDestinationInput] = useState('');
   const [dateInput, setDateInput] = useState('');
@@ -59,6 +71,12 @@ export function ClientView({
     destination: '',
     date: '',
   });
+
+  // Filtros avançados instantâneos (categoria, turno, preço máximo e ordenação)
+  const [seatTypeFilter, setSeatTypeFilter] = useState('');
+  const [shiftFilter, setShiftFilter] = useState<ShiftFilter>('');
+  const [maxPriceInput, setMaxPriceInput] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('departure-asc');
 
   // Define as poltronas preferenciais da 1ª fileira conforme a categoria do ônibus
   const isSelectedTripLeito = Boolean(
@@ -130,7 +148,6 @@ export function ClientView({
     const updatedSeats = [...selectedSeats, seatNumber].sort((a, b) => a - b);
     setSelectedSeats(updatedSeats);
 
-    // Se for a primeira poltrona escolhida e o usuário estiver logado, pré-preenche com seus dados
     const isFirstSeat = selectedSeats.length === 0;
     setPassengerForms((prev) => ({
       ...prev,
@@ -174,29 +191,66 @@ export function ClientView({
     setDestinationInput('');
     setDateInput('');
     setAppliedSearch({ origin: '', destination: '', date: '' });
+    setSeatTypeFilter('');
+    setShiftFilter('');
+    setMaxPriceInput('');
+    setSortBy('departure-asc');
     setSelectedTrip(null);
   };
 
-  const filteredTrips = trips.filter((trip) => {
-    const matchesOrigin = !appliedSearch.origin || trip.route.origin === appliedSearch.origin;
-    const matchesDestination =
-      !appliedSearch.destination || trip.route.destination === appliedSearch.destination;
+  const filteredTrips = useMemo(() => {
+    const maxPriceNum = Number(maxPriceInput);
 
-    let matchesDate = true;
-    if (appliedSearch.date) {
-      const d = new Date(trip.departureTime);
-      const localTripDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
-        2,
-        '0'
-      )}-${String(d.getDate()).padStart(2, '0')}`;
-      matchesDate = localTripDate === appliedSearch.date;
-    }
+    const list = trips.filter((trip) => {
+      const matchesOrigin = !appliedSearch.origin || trip.route.origin === appliedSearch.origin;
+      const matchesDestination =
+        !appliedSearch.destination || trip.route.destination === appliedSearch.destination;
 
-    return matchesOrigin && matchesDestination && matchesDate;
-  });
+      let matchesDate = true;
+      if (appliedSearch.date) {
+        const d = new Date(trip.departureTime);
+        const localTripDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+          2,
+          '0'
+        )}-${String(d.getDate()).padStart(2, '0')}`;
+        matchesDate = localTripDate === appliedSearch.date;
+      }
+
+      const matchesSeatType = !seatTypeFilter || trip.bus.seatType === seatTypeFilter;
+      const matchesShift =
+        !shiftFilter || getDepartureShift(trip.departureTime).key === shiftFilter;
+      const matchesPrice = !maxPriceInput || maxPriceNum <= 0 || trip.price <= maxPriceNum;
+
+      return (
+        matchesOrigin &&
+        matchesDestination &&
+        matchesDate &&
+        matchesSeatType &&
+        matchesShift &&
+        matchesPrice
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'price-asc') return a.price - b.price;
+      if (sortBy === 'price-desc') return b.price - a.price;
+      if (sortBy === 'seats-desc') {
+        const freeA = a.bus.totalSeats - a.tickets.length;
+        const freeB = b.bus.totalSeats - b.tickets.length;
+        return freeB - freeA;
+      }
+      return new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime();
+    });
+  }, [trips, appliedSearch, seatTypeFilter, shiftFilter, maxPriceInput, sortBy]);
 
   const hasActiveFilters = Boolean(
-    appliedSearch.origin || appliedSearch.destination || appliedSearch.date
+    appliedSearch.origin ||
+      appliedSearch.destination ||
+      appliedSearch.date ||
+      seatTypeFilter ||
+      shiftFilter ||
+      maxPriceInput ||
+      sortBy !== 'departure-asc'
   );
 
   const buyTickets = async (e: FormEvent) => {
@@ -283,13 +337,63 @@ export function ClientView({
           </div>
         </div>
 
+        {/* Barra de Refinamento Avançado Instantâneo */}
+        <div className="advanced-filters-grid">
+          <div>
+            <label>Categoria do Ônibus</label>
+            <select value={seatTypeFilter} onChange={(e) => setSeatTypeFilter(e.target.value)}>
+              <option value="">Todas as categorias</option>
+              <option value="Convencional">Convencional</option>
+              <option value="Executivo">Executivo</option>
+              <option value="Semi-Leito">Semi-Leito</option>
+              <option value="Leito Cama">Leito Cama</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Turno de Embarque</label>
+            <select
+              value={shiftFilter}
+              onChange={(e) => setShiftFilter(e.target.value as ShiftFilter)}
+            >
+              <option value="">Qualquer horário</option>
+              <option value="madrugada">Madrugada (00h – 05h59)</option>
+              <option value="manha">Manhã (06h – 11h59)</option>
+              <option value="tarde">Tarde (12h – 17h59)</option>
+              <option value="noite">Noite (18h – 23h59)</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Preço Máximo (R$)</label>
+            <input
+              type="number"
+              min={1}
+              step="10"
+              placeholder="Ex: 200"
+              value={maxPriceInput}
+              onChange={(e) => setMaxPriceInput(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label>Ordenar por</label>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)}>
+              <option value="departure-asc">Próximas saídas</option>
+              <option value="price-asc">Menor preço</option>
+              <option value="price-desc">Maior preço</option>
+              <option value="seats-desc">Mais assentos livres</option>
+            </select>
+          </div>
+        </div>
+
         <div className="search-actions">
           <span>
             Exibindo <strong>{filteredTrips.length}</strong> de {trips.length} viagens disponíveis
           </span>
           {hasActiveFilters && (
             <button type="button" className="btn-clear-filter" onClick={clearFilters}>
-              Limpar Filtros
+              Limpar Todos os Filtros
             </button>
           )}
         </div>
@@ -304,41 +408,55 @@ export function ClientView({
 
       {filteredTrips.length === 0 ? (
         <div className="card">
-          <p>Nenhuma viagem encontrada para a pesquisa informada.</p>
+          <p>Nenhuma viagem encontrada para os filtros selecionados.</p>
           <button type="button" className="btn-clear-filter" onClick={clearFilters}>
             Mostrar todas as viagens
           </button>
         </div>
       ) : (
         <div className="trips-grid">
-          {filteredTrips.map((trip) => (
-            <div key={trip.id} className="card">
-              <h3>
-                {trip.route.origin} → {trip.route.destination}
-              </h3>
-              <p className="muted">
-                {trip.route.company.name} • {trip.bus.model} ({trip.bus.seatType})
-              </p>
-              <p>
-                <strong>Saída:</strong> {new Date(trip.departureTime).toLocaleString('pt-BR')}
-              </p>
-              <p className="price">R$ {trip.price.toFixed(2)}</p>
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  setSelectedTrip(trip);
-                  setIssuedTickets([]);
-                  setSelectedSeats([]);
-                  setPassengerForms({});
-                  setAcceptPreferentialTerms(false);
-                  setMsg('');
-                }}
-              >
-                {token ? 'Escolher Assentos' : 'Analisar Assentos'} (
-                {trip.bus.totalSeats - trip.tickets.length} livres)
-              </button>
-            </div>
-          ))}
+          {filteredTrips.map((trip) => {
+            const shift = getDepartureShift(trip.departureTime);
+            const isLeito =
+              trip.bus.seatType.toLowerCase().includes('leito') &&
+              !trip.bus.seatType.toLowerCase().includes('semi');
+
+            return (
+              <div key={trip.id} className="card">
+                <div className="trip-card-badges">
+                  <span className={`category-badge ${isLeito ? 'leito' : ''}`}>
+                    {trip.bus.seatType}
+                  </span>
+                  <span className="shift-badge">{shift.label}</span>
+                </div>
+
+                <h3>
+                  {trip.route.origin} → {trip.route.destination}
+                </h3>
+                <p className="muted">
+                  {trip.route.company.name} • {trip.bus.model}
+                </p>
+                <p>
+                  <strong>Saída:</strong> {new Date(trip.departureTime).toLocaleString('pt-BR')}
+                </p>
+                <p className="price">R$ {trip.price.toFixed(2)}</p>
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    setSelectedTrip(trip);
+                    setIssuedTickets([]);
+                    setSelectedSeats([]);
+                    setPassengerForms({});
+                    setAcceptPreferentialTerms(false);
+                    setMsg('');
+                  }}
+                >
+                  {token ? 'Escolher Assentos' : 'Analisar Assentos'} (
+                  {trip.bus.totalSeats - trip.tickets.length} livres)
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 

@@ -320,3 +320,52 @@
   margin-top: 3px;
   margin-bottom: 0;
 }
+
+/* ==================== FILTROS AVANÇADOS & BADGES ==================== */
+.advanced-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #1e293b;
+}
+
+.advanced-filters-grid select,
+.advanced-filters-grid input {
+  margin-bottom: 0;
+}
+
+.trip-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.category-badge {
+  background: #1e293b;
+  color: #38bdf8;
+  border: 1px solid #334155;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.category-badge.leito {
+  background: rgba(168, 85, 247, 0.16);
+  color: #d8b4fe;
+  border-color: #a855f7;
+}
+
+.shift-badge {
+  background: #0f172a;
+  color: #94a3b8;
+  border: 1px solid #1e293b;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
