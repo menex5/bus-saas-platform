@@ -10,6 +10,12 @@ interface MyTripsProps {
   onSessionExpired?: () => void;
 }
 
+function formatCPF(cpf: string) {
+  const digits = cpf.replace(/\D/g, '');
+  if (digits.length !== 11) return cpf;
+  return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+}
+
 export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
   const [myTickets, setMyTickets] = useState<PurchasedTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,7 +165,7 @@ export function MyTrips({ token, onBack, onSessionExpired }: MyTripsProps) {
                   )}
                   {item.passengerCpf && (
                     <p>
-                      <strong>CPF:</strong> {item.passengerCpf}
+                      <strong>CPF:</strong> {formatCPF(item.passengerCpf)}
                     </p>
                   )}
                   <p>

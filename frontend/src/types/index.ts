@@ -46,9 +46,10 @@ export interface PurchasedTicket {
   id: string;
   seatNumber: number;
   qrCode: string;
-  passengerName: string | null;
-  passengerCpf: string | null;
-  checkedInAt: string | null;
+  passengerName?: string | null;
+  passengerCpf?: string | null;
+  checkedInAt?: string | null;
+  createdAt?: string;
   trip: {
     id: string;
     departureTime: string;

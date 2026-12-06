@@ -1,6 +1,6 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { API_URL } from '../../services/api';
-import type { Trip } from '../../types';
+import type { Trip, PurchasedTicket } from '../../types';
 import { CitySelector } from '../../components/CitySelector/CitySelector';
 import { BusSeatMap } from '../../components/BusSeatMap/BusSeatMap';
 import './ClientView.css';
@@ -18,6 +18,21 @@ interface SearchFilters {
   date: string;
 }
 
+interface PassengerFormItem {
+  name: string;
+  cpf: string;
+}
+
+const MAX_SEATS_PER_ORDER = 4;
+
+function formatCPFMask(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  return digits
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+}
+
 export function ClientView({
   token,
   onRequireAuth,
@@ -26,9 +41,13 @@ export function ClientView({
 }: ClientViewProps) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
-  const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
-  const [ticket, setTicket] = useState<any | null>(null);
+  const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
+  const [passengerForms, setPassengerForms] = useState<Record<number, PassengerFormItem>>({});
+  const [issuedTickets, setIssuedTickets] = useState<PurchasedTicket[]>([]);
   const [msg, setMsg] = useState('');
+  const [buying, setBuying] = useState(false);
+
+  const [myProfile, setMyProfile] = useState<{ name: string; cpf: string } | null>(null);
 
   const [originInput, setOriginInput] = useState('');
   const [destinationInput, setDestinationInput] = useState('');
@@ -53,6 +72,75 @@ export function ClientView({
   useEffect(() => {
     loadTrips();
   }, []);
+
+  // Carrega dados do titular logado para agilizar o preenchimento da primeira poltrona
+  useEffect(() => {
+    if (!token) {
+      setMyProfile(null);
+      return;
+    }
+
+    fetch(`${API_URL}/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.name && data?.cpf) {
+          setMyProfile({ name: data.name, cpf: formatCPFMask(data.cpf) });
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
+  const handleToggleSeat = (seatNumber: number) => {
+    setMsg('');
+
+    if (selectedSeats.includes(seatNumber)) {
+      setSelectedSeats((prev) => prev.filter((s) => s !== seatNumber));
+      setPassengerForms((prev) => {
+        const copy = { ...prev };
+        delete copy[seatNumber];
+        return copy;
+      });
+      return;
+    }
+
+    if (selectedSeats.length >= MAX_SEATS_PER_ORDER) {
+      setMsg(`Você pode selecionar no máximo ${MAX_SEATS_PER_ORDER} poltronas por compra.`);
+      return;
+    }
+
+    const updatedSeats = [...selectedSeats, seatNumber].sort((a, b) => a - b);
+    setSelectedSeats(updatedSeats);
+
+    // Se for a primeira poltrona escolhida e o usuário estiver logado, pré-preenche com seus dados
+    const isFirstSeat = selectedSeats.length === 0;
+    setPassengerForms((prev) => ({
+      ...prev,
+      [seatNumber]:
+        isFirstSeat && myProfile
+          ? { name: myProfile.name, cpf: myProfile.cpf }
+          : { name: '', cpf: '' },
+    }));
+  };
+
+  const updatePassengerField = (seatNumber: number, field: 'name' | 'cpf', value: string) => {
+    setPassengerForms((prev) => ({
+      ...prev,
+      [seatNumber]: {
+        ...(prev[seatNumber] || { name: '', cpf: '' }),
+        [field]: field === 'cpf' ? formatCPFMask(value) : value,
+      },
+    }));
+  };
+
+  const fillWithMyData = (seatNumber: number) => {
+    if (!myProfile) return;
+    setPassengerForms((prev) => ({
+      ...prev,
+      [seatNumber]: { name: myProfile.name, cpf: myProfile.cpf },
+    }));
+  };
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -80,7 +168,10 @@ export function ClientView({
     let matchesDate = true;
     if (appliedSearch.date) {
       const d = new Date(trip.departureTime);
-      const localTripDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const localTripDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}-${String(d.getDate()).padStart(2, '0')}`;
       matchesDate = localTripDate === appliedSearch.date;
     }
 
@@ -91,8 +182,9 @@ export function ClientView({
     appliedSearch.origin || appliedSearch.destination || appliedSearch.date
   );
 
-  const buyTicket = async () => {
-    if (!selectedTrip || !selectedSeat) return;
+  const buyTickets = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedTrip || selectedSeats.length === 0) return;
 
     if (!token) {
       onRequireAuth();
@@ -100,33 +192,47 @@ export function ClientView({
     }
 
     setMsg('');
+    setBuying(true);
 
-    const res = await fetch(`${API_URL}/tickets`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        tripId: selectedTrip.id,
-        seatNumber: selectedSeat,
-      }),
-    });
+    const passengersPayload = selectedSeats.map((seat) => ({
+      seatNumber: seat,
+      passengerName: passengerForms[seat]?.name || '',
+      passengerCpf: passengerForms[seat]?.cpf || '',
+    }));
 
-    if (res.status === 401) {
-      onSessionExpired?.();
-      return;
+    try {
+      const res = await fetch(`${API_URL}/tickets`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          tripId: selectedTrip.id,
+          passengers: passengersPayload,
+        }),
+      });
+
+      if (res.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg(data.error || 'Não foi possível concluir a compra.');
+        return;
+      }
+
+      setIssuedTickets(data.tickets || []);
+      setSelectedSeats([]);
+      setPassengerForms({});
+      loadTrips();
+    } catch {
+      setMsg('Erro de conexão ao emitir passagens.');
+    } finally {
+      setBuying(false);
     }
-
-    const data = await res.json();
-    if (!res.ok) {
-      setMsg(data.error);
-      return;
-    }
-
-    setTicket(data);
-    setSelectedSeat(null);
-    loadTrips();
   };
 
   return (
@@ -169,7 +275,7 @@ export function ClientView({
       <h2>Viagens Disponíveis</h2>
       <p className="subtitle">
         {token
-          ? 'Selecione uma viagem e escolha seu assento para emitir a passagem.'
+          ? 'Selecione uma viagem, escolha até 4 poltronas e identifique os passageiros.'
           : 'Explore as rotas e analise os assentos livres. Faça login ou cadastre-se para comprar.'}
       </p>
 
@@ -198,11 +304,13 @@ export function ClientView({
                 className="btn-primary"
                 onClick={() => {
                   setSelectedTrip(trip);
-                  setTicket(null);
-                  setSelectedSeat(null);
+                  setIssuedTickets([]);
+                  setSelectedSeats([]);
+                  setPassengerForms({});
+                  setMsg('');
                 }}
               >
-                {token ? 'Escolher Assento' : 'Analisar Assentos'} (
+                {token ? 'Escolher Assentos' : 'Analisar Assentos'} (
                 {trip.bus.totalSeats - trip.tickets.length} livres)
               </button>
             </div>
@@ -240,37 +348,109 @@ export function ClientView({
               <BusSeatMap
                 totalSeats={selectedTrip.bus.totalSeats}
                 occupiedSeats={selectedTrip.tickets.map((t) => t.seatNumber)}
-                selectedSeat={selectedSeat}
-                onSelectSeat={setSelectedSeat}
+                selectedSeats={selectedSeats}
+                onToggleSeat={handleToggleSeat}
                 seatType={selectedTrip.bus.seatType}
+                maxSelection={MAX_SEATS_PER_ORDER}
               />
 
               {msg && <p className="error">{msg}</p>}
 
-              {selectedSeat && (
-                <button className="btn-primary" onClick={buyTicket}>
-                  {token
-                    ? `Confirmar Compra — Poltrona ${String(selectedSeat).padStart(2, '0')} (R$ ${selectedTrip.price.toFixed(2)})`
-                    : `Entrar ou Cadastrar-se para Comprar — Poltrona ${String(selectedSeat).padStart(2, '0')} (R$ ${selectedTrip.price.toFixed(2)})`}
-                </button>
+              {selectedSeats.length > 0 && (
+                <form onSubmit={buyTickets} className="nominal-passengers-box">
+                  <h4>Identificação dos Passageiros (Obrigatório para Embarque)</h4>
+
+                  {token ? (
+                    <div className="nominal-list">
+                      {selectedSeats.map((seat) => (
+                        <div key={seat} className="nominal-seat-card">
+                          <div className="nominal-seat-header">
+                            <strong>Poltrona #{String(seat).padStart(2, '0')}</strong>
+                            {myProfile && (
+                              <button
+                                type="button"
+                                className="btn-fill-self"
+                                onClick={() => fillWithMyData(seat)}
+                              >
+                                Preencher com meus dados
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="nominal-fields">
+                            <div>
+                              <label>Nome Completo do Passageiro</label>
+                              <input
+                                required
+                                placeholder="Ex: Maria Oliveira Silva"
+                                value={passengerForms[seat]?.name || ''}
+                                onChange={(e) =>
+                                  updatePassengerField(seat, 'name', e.target.value)
+                                }
+                              />
+                            </div>
+                            <div>
+                              <label>CPF do Passageiro</label>
+                              <input
+                                required
+                                placeholder="000.000.000-00"
+                                value={passengerForms[seat]?.cpf || ''}
+                                onChange={(e) =>
+                                  updatePassengerField(seat, 'cpf', e.target.value)
+                                }
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+
+                      <button type="submit" className="btn-primary" disabled={buying}>
+                        {buying
+                          ? 'Emitindo passagens...'
+                          : `Confirmar Compra (${selectedSeats.length} ${
+                              selectedSeats.length === 1 ? 'passagem' : 'passagens'
+                            }) — Total R$ ${(selectedSeats.length * selectedTrip.price).toFixed(2)}`}
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" className="btn-primary" onClick={onRequireAuth}>
+                      Entrar ou Cadastrar-se para Comprar ({selectedSeats.length}{' '}
+                      {selectedSeats.length === 1 ? 'poltrona' : 'poltronas'} — Total R${' '}
+                      {(selectedSeats.length * selectedTrip.price).toFixed(2)})
+                    </button>
+                  )}
+                </form>
               )}
             </>
           )}
         </div>
       )}
 
-      {ticket && (
+      {issuedTickets.length > 0 && (
         <div className="card ticket-confirm">
-          <h3>Passagem Emitida com Sucesso!</h3>
-          <p>
-            <strong>Assento:</strong> {String(ticket.seatNumber).padStart(2, '0')}
-          </p>
-          <p>
-            <strong>Código QR de Embarque:</strong> <code>{ticket.qrCode}</code>
-          </p>
+          <h3>
+            {issuedTickets.length === 1
+              ? 'Passagem Emitida com Sucesso!'
+              : `${issuedTickets.length} Passagens Emitidas com Sucesso!`}
+          </h3>
+
+          <div className="issued-tickets-list">
+            {issuedTickets.map((t) => (
+              <div key={t.id} className="issued-ticket-item">
+                <p>
+                  <strong>Poltrona #{String(t.seatNumber).padStart(2, '0')}</strong> —{' '}
+                  {t.passengerName}
+                </p>
+                <p>
+                  <strong>Código QR:</strong> <code>{t.qrCode}</code>
+                </p>
+              </div>
+            ))}
+          </div>
+
           {onOpenMyTrips && (
             <button type="button" className="btn-primary" onClick={onOpenMyTrips}>
-              Ir para Minhas Viagens
+              Ir para Minhas Viagens (Ver QR Codes)
             </button>
           )}
         </div>

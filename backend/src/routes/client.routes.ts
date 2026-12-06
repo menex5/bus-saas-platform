@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, authorizeRole, type AuthRequest } from '../middlewares/auth.js';
+import { isValidCPF } from '../utils/validators.js';
 
 const router = Router();
 
@@ -26,29 +27,85 @@ router.get('/trips', async (_req: Request, res: Response) => {
   return res.json(trips);
 });
 
-// POST /api/tickets — Comprar passagem
+// POST /api/tickets — Comprar múltiplos assentos com passageiro nominal (até 4 por pedido)
 router.post(
   '/tickets',
   authenticate,
   authorizeRole('CLIENT'),
   async (req: AuthRequest, res: Response) => {
-    const { tripId, seatNumber } = req.body;
+    const { tripId, passengers, seatNumber } = req.body;
     const userId = req.user!.userId;
 
-    try {
-      const passenger = await prisma.user.findUnique({
+    let purchasePassengers = passengers;
+
+    if (!Array.isArray(purchasePassengers) || purchasePassengers.length === 0) {
+      if (!seatNumber) {
+        return res.status(400).json({
+          error: 'Selecione ao menos uma poltrona e informe os dados do passageiro.',
+        });
+      }
+
+      const account = await prisma.user.findUnique({
         where: { id: userId },
         select: { name: true, cpf: true },
       });
 
-      if (!passenger) {
+      if (!account) {
         return res.status(404).json({ error: 'Passageiro não encontrado.' });
       }
 
+      purchasePassengers = [
+        {
+          seatNumber,
+          passengerName: account.name,
+          passengerCpf: account.cpf,
+        },
+      ];
+    }
+
+    if (!tripId) {
+      return res.status(400).json({
+        error: 'Selecione ao menos uma poltrona e informe os dados do passageiro.',
+      });
+    }
+
+    if (purchasePassengers.length > 4) {
+      return res.status(400).json({
+        error: 'É permitido comprar no máximo 4 poltronas por pedido.',
+      });
+    }
+
+    const seenSeats = new Set<number>();
+
+    for (const item of purchasePassengers) {
+      const seat = Number(item.seatNumber);
+      if (!Number.isInteger(seat) || seat <= 0) {
+        return res.status(400).json({ error: 'Número de poltrona inválido.' });
+      }
+      if (seenSeats.has(seat)) {
+        return res.status(400).json({ error: `Poltrona ${seat} duplicada no pedido.` });
+      }
+      seenSeats.add(seat);
+
+      if (!item.passengerName || item.passengerName.trim().length < 3) {
+        return res.status(400).json({
+          error: `Informe o nome completo do passageiro da poltrona ${String(seat).padStart(2, '0')}.`,
+        });
+      }
+
+      if (!item.passengerCpf || !isValidCPF(item.passengerCpf)) {
+        return res.status(400).json({
+          error: `CPF inválido para o passageiro da poltrona ${String(seat).padStart(2, '0')}.`,
+        });
+      }
+    }
+
+    try {
       const trip = await prisma.trip.findUnique({
         where: { id: tripId },
         include: {
           route: { include: { company: true } },
+          bus: true,
         },
       });
 
@@ -68,23 +125,58 @@ router.post(
         });
       }
 
-      const ticket = await prisma.ticket.create({
-        data: {
-          tripId,
-          userId,
-          seatNumber: Number(seatNumber),
-          passengerName: passenger.name,
-          passengerCpf: passenger.cpf,
-          qrCode: `BUS-${tripId.slice(0, 6).toUpperCase()}-S${seatNumber}-${Date.now()}`,
-        },
-        include: {
-          trip: { include: { route: true, bus: true } },
-        },
+      const outOfBoundsSeat = passengers.find(
+        (p: { seatNumber: number }) => Number(p.seatNumber) > trip.bus.totalSeats
+      );
+      if (outOfBoundsSeat) {
+        return res.status(400).json({
+          error: `A poltrona ${outOfBoundsSeat.seatNumber} não existe neste ônibus.`,
+        });
+      }
+
+      // Gravação atômica: ou emite todas as poltronas do grupo, ou cancela tudo se alguma já estiver ocupada
+      const createdTickets = await prisma.$transaction(async (tx) => {
+        const results = [];
+
+        for (const item of purchasePassengers) {
+          const seat = Number(item.seatNumber);
+          const cleanCpf = item.passengerCpf.replace(/\D/g, '');
+          const uniqueSuffix = `${Date.now().toString(36).toUpperCase()}-${Math.random()
+            .toString(36)
+            .substring(2, 5)
+            .toUpperCase()}`;
+
+          const ticket = await tx.ticket.create({
+            data: {
+              tripId,
+              userId,
+              seatNumber: seat,
+              passengerName: item.passengerName.trim(),
+              passengerCpf: cleanCpf,
+              qrCode: `BUS-${tripId.slice(0, 6).toUpperCase()}-S${String(seat).padStart(
+                2,
+                '0'
+              )}-${uniqueSuffix}`,
+            },
+            include: {
+              trip: { include: { route: true, bus: true } },
+            },
+          });
+
+          results.push(ticket);
+        }
+
+        return results;
       });
 
-      return res.status(201).json(ticket);
+      return res.status(201).json({
+        tickets: createdTickets,
+        ticket: createdTickets[0],
+      });
     } catch {
-      return res.status(400).json({ error: 'Assento já ocupado ou dados inválidos.' });
+      return res.status(400).json({
+        error: 'Uma ou mais poltronas selecionadas acabaram de ser ocupadas. Atualize o mapa.',
+      });
     }
   }
 );

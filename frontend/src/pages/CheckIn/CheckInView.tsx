@@ -10,6 +10,13 @@ interface CheckInViewProps {
   onSessionExpired?: () => void;
 }
 
+function formatCPF(cpf?: string | null) {
+  if (!cpf) return '';
+  const digits = cpf.replace(/\D/g, '');
+  if (digits.length !== 11) return cpf;
+  return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+}
+
 export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps) {
   const [qrCode, setQrCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -214,7 +221,10 @@ export function CheckInView({ user, token, onSessionExpired }: CheckInViewProps)
                   validationResult.ticket.user.cpf) && (
                   <span>
                     <strong>CPF:</strong>{' '}
-                    {validationResult.ticket.passengerCpf || validationResult.ticket.user.cpf}
+                    {formatCPF(
+                      validationResult.ticket.passengerCpf ||
+                        validationResult.ticket.user.cpf
+                    )}
                   </span>
                 )}
                 <span>
