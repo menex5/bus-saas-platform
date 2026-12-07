@@ -14,6 +14,8 @@ import { ClientMenu, type ClientPage } from './components/ClientMenu/ClientMenu'
 import './App.css';
 import { CheckInView } from './pages/CheckIn/CheckInView';
 
+
+
 const STORAGE_USER_KEY = '@BusSaaS:user';
 const STORAGE_TOKEN_KEY = '@BusSaaS:token';
 

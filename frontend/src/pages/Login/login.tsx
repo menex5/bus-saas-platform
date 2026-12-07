@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { API_URL } from '../../services/api';
 import type { User } from '../../types';
-import './Login.css';
+import './login.css';
 
 interface LoginProps {
   onLoginSuccess: (user: User, token: string) => void;
